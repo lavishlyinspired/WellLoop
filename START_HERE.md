@@ -104,8 +104,10 @@ make test
 ```
 
 The same suite runs on every push in
-[GitHub Actions](.github/workflows/tests.yml) and rebuilds the committed
-store first, so the sample and the tests cannot drift apart.
+[GitHub Actions](.github/workflows/tests.yml), which also runs `make verify` to
+confirm the committed store's canonical fingerprint matches a fresh seed build
+(Relate's internal Parquet segment names are random, so file bytes differ even
+when the content is identical).
 
 ## 15 minutes
 
@@ -157,6 +159,7 @@ asking us anything. A directory or in-memory store would add no value here.
 
 - Store: `examples/demo.rl`
 - Rebuild: `make sample`
+- Verify the committed content is reproducible: `make verify`
 - Graph report: `docs/GRAPH_REPORT.md`
 
 ## Honest limits

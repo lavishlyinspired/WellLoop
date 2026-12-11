@@ -240,9 +240,10 @@ def persist_association_insight(
     window_days: int = 90,
     insight_id: str = "insight-caffeine-sleep-energy",
     evidence_id: str = "ev-caffeine-60d",
+    created_at: str | None = None,
 ) -> dict[str, Any]:
     result = association(conn, person_id, window_days)
-    created = datetime.now().isoformat()
+    created = created_at or datetime.now().isoformat()
     conn.execute(
         """
         MERGE (i:Insight {id: $id})
@@ -409,7 +410,10 @@ def phase_stats(conn: relate.Connection, experiment_id: str) -> dict[str, dict]:
 
 
 def evaluate_experiment(
-    conn: relate.Connection, experiment_id: str, persist: bool = True
+    conn: relate.Connection,
+    experiment_id: str,
+    persist: bool = True,
+    evaluated_at: str | None = None,
 ) -> dict[str, Any]:
     stats = phase_stats(conn, experiment_id)
     baseline = stats.get("baseline")
@@ -503,13 +507,18 @@ def evaluate_experiment(
     }
 
     if persist:
-        _persist_result(conn, experiment_id, result)
+        _persist_result(conn, experiment_id, result, evaluated_at)
     return result
 
 
-def _persist_result(conn: relate.Connection, experiment_id: str, result: dict) -> None:
+def _persist_result(
+    conn: relate.Connection,
+    experiment_id: str,
+    result: dict,
+    evaluated_at: str | None = None,
+) -> None:
     result_id = f"result:{experiment_id}"
-    created = datetime.now().isoformat()
+    created = evaluated_at or datetime.now().isoformat()
     conn.execute(
         """
         MERGE (r:ExperimentResult {id: $id})

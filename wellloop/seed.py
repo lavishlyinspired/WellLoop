@@ -519,7 +519,8 @@ def _run(conn: relate.Connection, query: str, rows: list[dict], **params: object
     conn.execute(query, {"rows": rows, **params})
 
 
-def load(conn: relate.Connection, data: Generated) -> None:
+def load(conn: relate.Connection, data: Generated, loaded_at: str | None = None) -> None:
+    at = loaded_at or datetime.now().isoformat()
     conn.execute(
         """
         MERGE (p:Person {id: $id})
@@ -736,7 +737,7 @@ def load(conn: relate.Connection, data: Generated) -> None:
 
     conn.execute(
         "MERGE (i:ImportRun {id: 'import-synthetic'}) SET i.source = 'synthetic', i.rows = $rows, i.at = $at",
-        {"rows": len(data.days) + len(data.sleeps) + len(data.moods) + len(data.habits), "at": datetime.now().isoformat()},
+        {"rows": len(data.days) + len(data.sleeps) + len(data.moods) + len(data.habits), "at": at},
     )
 
 
@@ -746,17 +747,25 @@ def build_demo(
     days: int = 90,
     seed: int = 42,
     reset: bool = True,
+    built_at: str | None = None,
 ) -> Generated:
     if reset:
         reset_store(db_path)
     conn = open_store(db_path)
     try:
         data = generate(person_id=person_id, days=days, seed=seed)
-        load(conn, data)
+        # A fixed stamp keeps the committed sample's content reproducible;
+        # user-triggered evaluations in the API still use the real clock.
+        stamp = built_at or datetime.combine(END_DATE, time(22, 0)).isoformat()
+        load(conn, data, loaded_at=stamp)
         from . import analytics
 
-        analytics.persist_association_insight(conn, person_id, window_days=90)
-        analytics.evaluate_experiment(conn, EXPERIMENT_CAFFEINE, persist=True)
+        analytics.persist_association_insight(
+            conn, person_id, window_days=90, created_at=stamp
+        )
+        analytics.evaluate_experiment(
+            conn, EXPERIMENT_CAFFEINE, persist=True, evaluated_at=stamp
+        )
     finally:
         conn.close()
     return data

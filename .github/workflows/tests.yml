@@ -23,7 +23,7 @@ jobs:
       - name: Tests
         run: pytest -q
 
-      - name: Rebuild the committed store, then run the CLI loop
+      - name: Verify the committed store, then run the CLI loop
         run: |
-          python scripts/build_sample.py --reset
+          python scripts/verify_sample.py
           python -m wellloop.cli demo

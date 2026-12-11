@@ -221,6 +221,9 @@ One process owns the store. Clients and MCP servers do not open the same
 - Persistent store: [`examples/demo.rl`](examples/demo.rl) — one file, about
   430 KB, 449 nodes and 1,063 relationships.
 - Rebuild it: `make sample`.
+- Verify the committed content is reproducible: `make verify` (Relate's
+  internal Parquet segments get random names, so this compares a canonical
+  graph fingerprint, not file bytes).
 - Graph report: [`docs/GRAPH_REPORT.md`](docs/GRAPH_REPORT.md).
 - Static 3D export: [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)
   (`make graph3d`).
@@ -253,12 +256,14 @@ wellloop/
 ├── scripts/
 │   ├── build_sample.py
 │   ├── graph_report.py
+│   ├── verify_sample.py
 │   ├── export_3d.py
 │   └── record_demo.py
 ├── wellloop/
 │   ├── schema.cypher
 │   ├── store.py
 │   ├── seed.py
+│   ├── canonical.py
 │   ├── analytics.py
 │   ├── experiments.py
 │   ├── api.py
@@ -291,7 +296,8 @@ make test
 The suite checks the seeded shape, the planted association, the evaluated
 experiment, evidence lineage, the next-experiment query, graph payload and an
 API smoke test. The same suite runs on every push in
-[GitHub Actions](.github/workflows/tests.yml).
+[GitHub Actions](.github/workflows/tests.yml), which also runs `make verify` to
+confirm the committed store matches a fresh seed build.
 
 ## Privacy
 

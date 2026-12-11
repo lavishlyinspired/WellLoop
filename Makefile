@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup sample demo test report query graph3d video clean
+.PHONY: setup sample demo test verify report query graph3d video clean
 
 setup:
 	uv venv --python 3.12 .venv
@@ -14,6 +14,9 @@ demo: sample
 
 test:
 	$(PY) -m pytest
+
+verify:
+	$(PY) scripts/verify_sample.py
 
 report:
 	$(PY) scripts/graph_report.py

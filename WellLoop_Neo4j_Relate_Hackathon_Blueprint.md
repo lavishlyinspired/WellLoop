@@ -122,7 +122,7 @@ should not be treated as the authority for numerical evaluation.
 | Relate and connected context | 30 | Relationships drive the main use case; judges can run and explore it easily | Phase comparison, evidence lineage, temporal paths and "what to test next" are traversals; a committed sample `.rl`, one-command queries, and a zero-install 3D export |
 | Functionality and completeness | 25 | How much of the core use case works | One complete loop: question → evidence → experiment → evaluation |
 | Usefulness | 20 | A real problem for a clear user | People who want to learn from their own wellness data without becoming analysts |
-| Documentation and reproducibility | 15 | The README explains it and lets judges try it | `START_HERE.md` quick paths, a seeded store, exact CLI commands, embedded screenshots and CI that rebuilds the store |
+| Documentation and reproducibility | 15 | The README explains it and lets judges try it | `START_HERE.md` quick paths, a seeded store, exact CLI commands, embedded screenshots, CI that runs the tests, and `make verify` for the store's canonical fingerprint |
 
 The 30-point category explicitly includes *how easily judges can use the
 submission, run it, and explore it*. Reproducibility is therefore worth far
@@ -1579,12 +1579,14 @@ wellloop/
 ├── scripts/
 │   ├── build_sample.py        # rebuilds examples/demo.rl
 │   ├── export_3d.py           # writes the self-contained 3D page
+│   ├── verify_sample.py       # canonical hash: committed store vs fresh build
 │   ├── record_demo.py         # captioned demo video (Playwright + ffmpeg)
 │   └── graph_report.py        # counts and sample paths -> docs/GRAPH_REPORT.md
 ├── wellloop/
 │   ├── schema.cypher          # constraints, indexes, full-text index
 │   ├── store.py               # connect, constraints, idempotent import
 │   ├── seed.py                # synthetic data and the committed store
+│   ├── canonical.py           # content fingerprint (file bytes are not stable)
 │   ├── analytics.py           # associations, phase comparison, guardrails
 │   ├── experiments.py         # lifecycle and evaluation
 │   ├── api.py                 # FastAPI, one process owns the store
