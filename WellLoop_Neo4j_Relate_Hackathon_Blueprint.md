@@ -568,24 +568,28 @@ sample size, missing days and uncertainty.
 
 This is an illustrative experiment, not medical advice.
 
-## 5.5 3D visualisation -- the experiment ribbon
+## 5.5 The graph is the product -- a full-screen time landscape
 
-A 3D view is worth including, but it must be **WellLoop's** view, not a copy
-of the reference submission's risk-centred 3D graph.
+The graph is not a tab. It is the application shell: always mounted, full
+screen, with Today, Evidence, Experiments and Schema as side panels over it.
+The rail switches panels without unmounting the graph, and hiding the panel
+gives the graph the full window.
 
 Recommended metaphor: **time as a spatial axis.**
 
--   **x-axis:** calendar date.
--   **y-axis:** the chosen outcome (sleep onset, sleep duration or energy).
--   **z-axis (depth):** experiment phase, with the baseline slab behind the
-    intervention slab.
--   Days are nodes; habit events and sleep sessions are satellites attached to
-    their day; the outcome is a line through the day nodes.
--   An experiment's evidence window is a translucent slab. Selecting a result
-    highlights the exact path from the result to the days and observations it
-    used.
--   Confounders appear as a distinct marker on the affected day, so a judge can
-    see why an outlier is flagged rather than silently dropped.
+-   **x-axis:** calendar date, all 90 days, with periodic date labels.
+-   **y-axis:** the outcome (sleep onset or energy), with habits above and
+    check-ins below the day line.
+-   **z-axis (depth):** experiment phase, with baseline behind and intervention
+    in front.
+-   Days are nodes; habit events, sleep sessions and energy check-ins are
+    satellites attached to their day.
+-   The experiment, phases, analysis plan, result, evidence window, insight and
+    hypothesis sit in a separate cluster above the timeline, connected by
+    `HAS_PHASE`, `HAS_RESULT`, `DERIVED_FROM`, `SUPPORTED_BY`,
+    `GENERATED_FROM` and `TESTS`.
+-   Confounders appear where they occur, so a judge sees why an outlier is
+    flagged rather than silently dropped.
 
 This makes the product's hardest idea -- temporal alignment -- visible. A
 risk-hub layout would communicate the wrong product.
@@ -593,27 +597,32 @@ risk-hub layout would communicate the wrong product.
 ### Implementation
 
 -   Generate the payload with the same `graph_payload` query the app serves at
-    `/api/graph`. Do not let the 3D page become a second source of truth.
--   Use `3d-force-graph`, `react-force-graph-3d` or a small Three.js scene. The
-    library is not the differentiator; the layout is. WellLoop vendors
-    `3d-force-graph` and pins the layout so the same store always looks the same.
+    `/api/graph`. Do not let the graph view become a second source of truth.
+-   Use `3d-force-graph` (vendored). The library is not the differentiator; the
+    fixed timeline layout is. Pin every position so the same store always looks
+    the same.
 -   Ship a **zero-install static export** as well as the in-app view.
-    `scripts/export_3d.py` writes
-    `docs/demo/wellloop-3d.html`: one self-contained file with the library, the
-    graph payload and the renderer inlined, so a judge can double-click it with
-    no server, no install and no network. WebGL is the only requirement. The
-    page is published with GitHub Pages from `docs/`, so the live URL is
+    `scripts/export_3d.py` writes `docs/demo/wellloop-3d.html`: one
+    self-contained file with the library, the graph payload and the renderer
+    inlined, so a judge can double-click it with no server, no install and no
+    network. WebGL is the only requirement. The page is published with GitHub
+    Pages from `docs/`, so the live URL is
     <https://lavishlyinspired.github.io/WellLoop/>; `docs/index.html` redirects
     to it.
--   Provide a **2D fallback** (timeline or force graph) for performance and
-    accessibility. Cap the visible graph at roughly 1,000--2,000 nodes, disable
-    physics after layout settles and load details on demand.
--   Keep the demo seeded and deterministic. A judge should see the same view on
-    every run.
+-   Declutter labels in screen space: hide labels that would overlap, keep
+    priority for Person, Experiment, Result, Insight, Hypothesis, Confounders
+    and every 21st day.
+-   Add a node inspector (all properties and every incoming/outgoing
+    relationship), a label-group filter row, search, orbit, zoom and a top view.
+-   Add a **read-only Cypher console**: a whitelist of real queries with the
+    exact Cypher, rows and timing. This is the clearest way to show judges that
+    Relate is the database, not a cache.
+-   Provide a **2D evidence timeline** in the Evidence panel for performance and
+    accessibility. Keep the graph seeded and deterministic.
 
 A browser/WASM "try it" page is a stretch goal: load the sample store and run
 five preset queries (evidence path, phase comparison, untested hypotheses,
-confounders, full-text habit search). The static 3D export already gives judges
+confounders, full-text habit search). The static export already gives judges
 the "see it without installing" path; the WASM query page is the deeper version.
 
 ## 5.6 Graph-native additions that earn the Relate points
@@ -702,8 +711,9 @@ through MCP.
     small-sample guardrails.
 -   **MCP:** `relate serve --mcp --read-only` plus a few WellLoop domain
     tools for explanation and approved experiment creation.
--   **Graph visualisation:** a 2D timeline/force graph with an optional 3D
-    experiment ribbon.
+-   **Graph visualisation:** a persistent full-screen 3D timeline with Today,
+    Evidence, Experiments and Schema as side panels, plus a 2D evidence timeline
+    fallback and a read-only Cypher console.
 -   **Post-hackathon:** React Native + HealthKit/Health Connect adapters,
     local pairing and an encrypted vault.
 
@@ -1208,7 +1218,7 @@ application's scope.
 
 Every insight, comparison and experiment result should return the graph path
 that produced it: the evidence window, the days, the observations and the
-confounders. The UI highlights that path in the 2D/3D view; the assistant
+confounders. The UI highlights that path in the graph and the inspector; the assistant
 quotes it. This is the strongest answer to "why should I trust this?", and it
 is only natural in a graph.
 
@@ -1530,7 +1540,7 @@ Demonstrate one complete loop, end to end, on a seeded synthetic graph:
 -   Adherence check-ins and confounder flags.
 -   Deterministic evaluation with an `inconclusive` state.
 -   Evidence-path explainability in the UI.
--   2D graph or timeline; 3D experiment ribbon if time.
+-   Full-screen 3D timeline; 2D evidence timeline fallback.
 -   `START_HERE.md`, README, sample store, one-command demo, 90-second video.
 -   GitHub topics `relate` and `relate-neo4j-hackathon`.
 
@@ -1597,7 +1607,7 @@ wellloop/
 │   ├── index.html
 │   ├── app.js                 # Today, Evidence, Experiment tabs
 │   ├── graph.js               # 2D evidence timeline
-│   ├── graph3d.js             # time-axis ribbon
+│   ├── graph3d.js             # full-screen time-axis graph
 │   └── vendor/3d-force-graph.min.js
 ├── docs/
 │   ├── ARCHITECTURE.md
@@ -1626,23 +1636,28 @@ The demo should show one complete loop, not a tour of screens.
 ## 15.1 The 90-second video
 
 The implemented shot list lives in `docs/DEMO_SCRIPT.md` and is reproduced by
-`make video` (Playwright + ffmpeg, captions burned in, throwaway server on a
-temporary copy of the store):
+`scripts/record_demo.py` (Playwright + ffmpeg, captions burned in, throwaway
+server on a temporary copy of the store):
 
--   **0--6s:** "90 days of sleep, habits and energy — one local graph." Show the
-    Today tab.
--   **6--22s:** The association: afternoon caffeine → 45 minutes later sleep
+-   **0--6s:** "90 days of sleep, habits and energy — one local Relate graph."
+    Show the Today panel over the full-screen timeline.
+-   **6--20s:** The association: afternoon caffeine → 45 minutes later sleep
     onset → lower next-day energy. Show the window, `n=31 vs 55`, and the 10
     incomplete days. Say clearly: "association, not proof."
--   **22--34s:** Experiment Studio: a 14-day baseline and a 20-day
-    intervention, a plan locked before the data, adherence and confounders.
--   **34--54s:** The stored result: 41 minutes earlier, 95% CI −67 to −15, 88%
-    adherence, confounders flagged. Open the 3D ribbon and rotate it.
--   **54--63s:** "Same store, same query — one file a judge can inspect." End on
-    the header's live "449 nodes · 1,063 relationships · Relate 1.6.0".
+-   **20--34s:** Experiments: a 14-day baseline and a 20-day intervention, a
+    plan locked before the data, adherence and confounders. Show the stored
+    result: 41 minutes earlier, 95% CI −67 to −15, 88% adherence.
+-   **34--48s:** Hide the panel. Orbit and zoom the timeline; show date ×
+    outcome × phase and the experiment/evidence cluster above it.
+-   **48--58s:** Search a habit, click the node, open the inspector with its
+    properties and relationships.
+-   **58--70s:** Open the Relate console and run `Caffeine → next-day sleep`:
+    the exact Cypher, the rows and the query time.
+-   **70--80s:** Schema and header: "449 nodes · 1,063 relationships · Relate
+    1.6.0", one file, no server.
 
-A silent captioned draft is produced at `artifacts/wellloop-demo.mp4`; replace
-it with a narrated take if desired. The paste-ready Devpost text is in
+The recording is optional. Regenerate the captioned draft with `make video`
+when a fresh take is wanted; the paste-ready Devpost text is in
 `docs/DEVPOST.md`.
 
 ## 15.2 What judges should see
@@ -1684,7 +1699,7 @@ generator in the repository so judges can rebuild it.
 | 4--6h | Experiment lifecycle and evaluation persisted in the graph | Create → check in → evaluate works |
 | 6--7h | `relate serve --mcp --read-only` + 2--3 domain tools | Assistant answers one grounded question |
 | 7--8h | `START_HERE.md`, README, sample store, clean-clone test | A fresh clone runs in under five minutes |
-| 8--9h | 3D experiment ribbon or 2D timeline; record the 90-second video | Visual + video done |
+| 8--9h | Full-screen graph, inspector, filters and Relate console; record the demo video | Visual + video done |
 | 9--10h | Buffer, topic tags, submit | Submission checklist complete |
 
 Drop anything that does not fit. The loop is the product.
@@ -1756,7 +1771,7 @@ The current recommended decisions are:
 | Mobile | Post-hackathon; native adapters later |
 | Analytics | Deterministic Python with small-sample guardrails |
 | AI | Read-only MCP plus a few domain tools; explanation only |
-| Graph visualisation | 2D timeline/force graph + 3D experiment ribbon |
+| Graph visualisation | Full-screen 3D timeline graph + 2D evidence timeline + read-only Cypher console |
 | Initial data | Seeded synthetic history; manual check-ins later |
 | Wearable integration | Post-hackathon |
 | Privacy approach | Local-only, synthetic demo, no encryption claims |
@@ -1793,7 +1808,8 @@ The current recommended decisions are:
     caveat; no p-value.)
 5.  How is a value attributed to a day when it arrives late?
     (Recommendation: `observedAt` plus a documented attribution rule.)
-6.  Does the 3D view query live or render a generated JSON snapshot?
+6.  The graph queries `/api/graph` live; the static export is a one-file snapshot
+    of the same payload.
     (Recommendation: generated JSON for the demo; live only if time.)
 7.  Which two or three MCP tools are enough for the demo?
     (Recommendation: `get_daily_context`, `explain_insight`,
@@ -1822,8 +1838,8 @@ Prioritise in this order:
 4.  Deterministic Python analytics with small-sample guardrails.
 5.  A judge-facing `START_HERE.md`, a committed sample store and a 90-second
     video.
-6.  A 3D experiment ribbon (or a 2D timeline) that makes temporal alignment
-    visible.
+6.  A full-screen 3D timeline that makes temporal alignment visible, with a node
+    inspector and a read-only Cypher console.
 7.  AI as an explanation layer over validated tools, not an authority.
 8.  Mobile, wearables and encryption only after the loop is proven.
 

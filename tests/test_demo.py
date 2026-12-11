@@ -123,3 +123,15 @@ def test_api_smoke() -> None:
         graph = client.get("/api/graph").json()
         assert graph["meta"]["nodeCount"] > 100
         assert client.get("/api/export/experiment/exp-caffeine-2pm.md").status_code == 200
+
+        queries = client.get("/api/relate/queries").json()
+        assert len(queries) >= 8
+        assert all({"id", "title", "cypher"} <= set(query) for query in queries)
+
+        labels = client.get("/api/relate/query/labels").json()
+        assert labels["columns"] == ["label", "nodes"]
+        assert labels["count"] >= 5
+        assert any(row["label"] == "Day" for row in labels["rows"])
+        assert labels["ms"] >= 0
+
+        assert client.get("/api/relate/query/not-a-query").status_code == 404

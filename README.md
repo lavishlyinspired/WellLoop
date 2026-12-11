@@ -59,11 +59,15 @@ change, and stores the result and its evidence path in the graph.
 |---|---|
 | ![Today tab: sleep, habits, energy and data gaps](docs/images/today.png) | ![Evidence tab: association, window, sample size, confounders](docs/images/evidence.png) |
 
-| Experiment studio | 3D experiment ribbon |
+| Experiment studio | Relate console |
 |---|---|
-| ![Experiment studio: phases, adherence, result, confounders](docs/images/experiment.png) | ![3D experiment graph: date, outcome and phase](docs/images/static-3d.png) |
+| ![Experiment studio: phases, adherence, result, confounders](docs/images/experiment.png) | ![Read-only Cypher presets with live results and timing](docs/images/console.png) |
 
-The 3D image is a screenshot of the
+| Full-screen graph (orbit/zoom) | Zero-install static export |
+|---|---|
+| ![3D timeline graph: date, outcome and experiment cluster](docs/images/graph-orbit.png) | ![Static 3D export with no server](docs/images/static-3d.png) |
+
+The last image is a screenshot of the
 [live 3D export](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html),
 which opens with no install and no server.
 
@@ -127,7 +131,8 @@ explicitly out of scope.
 | Missing data that is not zero | `CoverageWindow` nodes | `wellloop/seed.py` |
 | Fast lookup and search | constraints, indexes, full-text `SEARCH` | `wellloop/schema.cypher` |
 | An AI can read, never rewrite | `relate serve --mcp --read-only` plus domain tools | `wellloop/mcp/server.py` |
-| A 3D view from the same truth | one `MATCH` returns nodes and edges | `/api/graph`, `web/graph3d.js` |
+| A full-screen graph from the same truth | one `MATCH` returns nodes and edges | `/api/graph`, `web/graph3d.js` |
+| Query it live in the app | whitelisted read-only Cypher presets with real rows and timing | `/api/relate/query/{id}`, `wellloop/relate_queries.py` |
 
 ## Quick start
 
@@ -162,10 +167,10 @@ No API key is required. The demo works without any model.
 
 ### Demo video
 
-`make video` records a captioned 63-second walkthrough to
-`artifacts/wellloop-demo.mp4`. It starts a throwaway server on a temporary copy
-of the store, drives the three tabs and the 3D ribbon, and needs `.[video]` plus
-`ffmpeg`. The shot list is [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
+`make video` records a captioned walkthrough to `artifacts/wellloop-demo.mp4`.
+It starts a throwaway server on a temporary copy of the store, drives the panels
+and the full-screen graph, and needs `.[video]` plus `ffmpeg`. The shot list is
+[`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
 ## The loop
 
@@ -183,24 +188,37 @@ The seeded graph contains a completed caffeine experiment and an active
 evening-walk experiment. The analytics are deterministic and run in Python;
 the language model, if used, only explains results.
 
-## 3D experiment ribbon
+## The graph is the product
 
-The 3D view is **not** a generic force graph. It uses time as a spatial axis:
+The app is a full-screen graph, not a dashboard with a graph tab. The graph is
+always mounted behind the side panels; the rail switches today, evidence,
+experiments and schema without unmounting it.
 
-- **x** — calendar date.
-- **y** — the outcome (sleep onset or energy).
+The default view uses time as a spatial axis:
+
+- **x** — calendar date, all 90 days, with week labels.
+- **y** — the outcome (sleep onset or energy), habits above, check-ins below.
 - **z** — experiment phase: baseline behind, intervention in front.
-- Days are nodes; habits, sleep and energy are satellites; evidence windows
-  and confounders are visible.
+- The experiment, evidence window, insight and hypothesis sit in a separate
+  cluster above the timeline, connected by `HAS_PHASE`, `HAS_RESULT`,
+  `DERIVED_FROM`, `SUPPORTED_BY`, `GENERATED_FROM` and `TESTS`.
+- Confounders are visible where they occur, so an outlier is explained rather
+  than silently averaged away.
+
+Explore it with orbit, zoom, top view, label decluttering and label-group
+filters. Click any node to open an inspector with its properties and every
+relationship, and search across days, habits and experiments. The Relate
+console runs whitelisted read-only Cypher presets against the same store and
+shows the exact query, the rows and the timing.
 
 It is generated from the same `/api/graph` query and the same `.rl` store, so
-it cannot drift from the data. The 2D evidence timeline on the Evidence tab is
-the fallback.
+it cannot drift from the data. The 2D evidence timeline on the Evidence panel is
+the fallback, and `docs/demo/wellloop-3d.html` is the zero-install snapshot.
 
 ## Architecture
 
 ```text
-Web UI (vanilla JS, 2D SVG + 3D ribbon)
+Web UI (vanilla JS, 2D SVG + full-screen 3D graph + Relate console)
         │ HTTP
         ▼
 FastAPI (single process owns the store)

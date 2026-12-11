@@ -107,45 +107,54 @@ def record(url: str, raw_dir: Path, cues: list[tuple[float, str]]) -> Path:
         )
         page = context.new_page()
         page.goto(url, wait_until="load")
-        page.wait_for_selector("#view-today .card", timeout=20000)
+        page.wait_for_selector("#graph-root canvas", timeout=30000)
         inject_captions(page, cues)
 
         start = time.time()
 
         sleep_until(start, 6.0)
-        page.click('.tabs button[data-view="evidence"]')
+        page.click('.rail-btn[data-panel="evidence"]')
 
         sleep_until(start, 14.0)
         page.eval_on_selector("#timeline", "el => el.scrollIntoView({behavior:'smooth', block:'center'})")
 
         sleep_until(start, 22.0)
-        page.click('.tabs button[data-view="experiment"]')
+        page.click('.rail-btn[data-panel="experiment"]')
 
-        sleep_until(start, 28.0)
-        page.eval_on_selector("#view-experiment .card", "el => el.scrollIntoView({behavior:'smooth', block:'start'})")
-
-        sleep_until(start, 34.0)
-        page.click("#toggle-3d")
+        sleep_until(start, 30.0)
         page.eval_on_selector(
-            "#graph3d-card",
-            "el => el.scrollIntoView({behavior:'smooth', block:'center'})",
+            "#experiment-detail",
+            "el => el.scrollIntoView({behavior:'smooth', block:'start'})",
         )
 
-        sleep_until(start, 43.0)
+        sleep_until(start, 36.0)
+        page.click('.rail-btn[data-panel="graph"]')
+        page.wait_for_timeout(900)
         box = page.eval_on_selector(
-            "#graph3d-container",
+            "#graph-root canvas",
             "el => { const r = el.getBoundingClientRect(); return {x:r.x, y:r.y, w:r.width, h:r.height}; }",
         )
-        cx, cy = box["x"] + box["w"] / 2, box["y"] + box["h"] / 2
+        cx, cy = box["x"] + box["w"] * 0.5, box["y"] + box["h"] * 0.55
         page.mouse.move(cx, cy)
         page.mouse.down()
-        page.mouse.move(cx - 95, cy - 28, steps=28)
+        page.mouse.move(cx - 150, cy - 60, steps=30)
         page.mouse.up()
 
-        sleep_until(start, 58.0)
-        page.evaluate("window.scrollTo({top: 0, behavior: 'smooth'})")
+        sleep_until(start, 52.0)
+        page.fill("#graph-search", "coffee")
+        page.wait_for_timeout(450)
+        page.click(".search-hit")
 
         sleep_until(start, 62.0)
+        page.click("#console-toggle")
+        page.wait_for_timeout(900)
+        page.click('.query-item[data-query="next-day"]')
+
+        sleep_until(start, 72.0)
+        page.click("#console-close")
+        page.click('.rail-btn[data-panel="schema"]')
+
+        sleep_until(start, 80.0)
         context.close()
         browser.close()
 
@@ -183,15 +192,15 @@ def main() -> None:
     args = parser.parse_args()
 
     cues = [
-        (0.0, "90 days of sleep, habits and energy — one local graph."),
+        (0.0, "90 days of sleep, habits and energy — one local Relate graph."),
         (6.2, "On caffeine days, sleep onset was 45 minutes later, and next-day energy was lower."),
-        (14.2, "That is an association in my own data — not proof. The window, sample size and missing days are explicit."),
-        (22.2, "I turn the pattern into an experiment: baseline, intervention, and a plan locked before the data."),
-        (28.5, "The stored result: 41 minutes earlier, 88% adherence, and every confounder flagged."),
-        (34.5, "The 3D view uses time as an axis: date, outcome and phase."),
-        (43.5, "Baseline sits behind, intervention in front; the evidence window is a slab."),
-        (54.5, "Same store, same query — and the whole graph is one file a judge can inspect."),
-        (60.0, "Relate is embedded in the app. The graph is the product."),
+        (14.2, "An association in my own data, not proof. Window, sample size and missing days are explicit."),
+        (22.2, "I turn it into an experiment: a 14-day baseline, a 20-day intervention, a plan locked before the data."),
+        (30.2, "The stored result: 41 minutes earlier, 88% adherence, and every confounder flagged."),
+        (36.5, "The graph is the product. Date on x, outcome on y, phase on z, with the evidence cluster above."),
+        (52.5, "Search any day or habit. Click a node to see its properties and every relationship."),
+        (62.5, "The Relate console runs read-only Cypher against the same file — rows and timing included."),
+        (72.5, "Every number is traceable. One file, embedded Relate, no cloud."),
     ]
 
     server = None

@@ -117,8 +117,11 @@ when the content is identical).
 3. Save a check-in.
 4. Press **Evaluate now**. If the data cannot support a conclusion, the card
    says `inconclusive` and explains why.
-5. Press **Open 3D experiment ribbon** to see date × outcome × phase, with the
-   evidence window and confounders visible.
+5. The graph is always on screen. Click **Graph** in the rail to hide the
+   panel, then orbit, zoom and use **Top**. Click any node to open its
+   properties and relationships; search for a day, habit or experiment.
+6. Open **Relate console** to run the read-only Cypher presets against the same
+   `.rl` file and see the exact query, rows and timing.
 
 Optional assistant surfaces:
 
@@ -147,7 +150,8 @@ time. For a read-only snapshot beside a running app, clone the store first:
 | Missing data that is not zero | `CoverageWindow` nodes | `wellloop/seed.py` |
 | Fast lookup and search | constraints, indexes, full-text `SEARCH` | `wellloop/schema.cypher` |
 | An AI can read, not rewrite | `relate serve --mcp --read-only` plus domain tools | `wellloop/mcp/server.py` |
-| A 3D view from the same truth | one `MATCH` returns nodes and edges | `/api/graph`, `web/graph3d.js` |
+| A full-screen graph from the same truth | one `MATCH` returns nodes and edges | `/api/graph`, `web/graph3d.js` |
+| Query it live | whitelisted read-only Cypher presets, with rows and timing | `/api/relate/query/{id}`, `wellloop/relate_queries.py` |
 
 **Mode:** single file (`.rl`).
 

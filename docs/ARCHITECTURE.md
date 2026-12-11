@@ -4,9 +4,11 @@
 
 ```text
 Browser
-  ├── Today / Evidence / Experiment Studio
+  ├── full-screen 3D timeline (vendored 3d-force-graph)
+  ├── node inspector, search, label filters
+  ├── Today / Evidence / Experiments / Schema panels
   ├── 2D SVG evidence timeline
-  └── 3D experiment ribbon (vendored 3d-force-graph)
+  └── read-only Cypher console
         │
         │ HTTP /api/*
         ▼
@@ -14,6 +16,7 @@ FastAPI (one process owns the store)
   ├── deterministic analytics + guardrails
   ├── experiment lifecycle
   ├── graph payload for the views
+  ├── whitelisted Relate query presets
   └── optional MCP domain tools
         │
         ▼
@@ -87,5 +90,5 @@ domain, labels, queries, UI metaphor and demo story are its own.
 - Whole graph in memory.
 - No built-in authentication, RBAC or encryption.
 - The association is observational.
-- The 3D view is a projection of the same store, not a second database.
+- The graph view is a projection of the same store, not a second database.
 - The demo is synthetic and not a medical device.

@@ -10,7 +10,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analytics, experiments
+from . import analytics, experiments, relate_queries
 from .config import get_settings
 from .seed import build_demo
 from .store import Store
@@ -228,6 +228,19 @@ async def schema() -> list[dict]:
         {"label": (row["labels"] or ["Node"])[0], "count": row["count"]}
         for row in rows
     ]
+
+
+@app.get("/api/relate/queries")
+async def relate_query_list() -> list[dict]:
+    return relate_queries.list_queries()
+
+
+@app.get("/api/relate/query/{query_id}")
+async def relate_query_run(query_id: str) -> dict:
+    try:
+        return relate_queries.run_query(_store()._conn, query_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unknown query") from exc
 
 
 @app.get("/api/export/experiment/{experiment_id}.md", response_class=PlainTextResponse)
