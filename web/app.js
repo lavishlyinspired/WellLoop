@@ -2569,7 +2569,9 @@
     const graph = $("#ask-graph");
     if (graph)
       graph.addEventListener("click", () => {
-        const ids = expandWithNeighbors(nodes);
+        const lookup = state.nodeLookup || new Map();
+        const seeds = nodes.map((id) => lookup.get(String(id)) || String(id));
+        const ids = expandWithNeighbors(seeds);
         openRelateGraph(ids, "Ask the graph");
         toast(`${ids.length} nodes highlighted`);
       });
