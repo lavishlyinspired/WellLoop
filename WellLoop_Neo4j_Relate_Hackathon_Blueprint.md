@@ -119,10 +119,10 @@ should not be treated as the authority for numerical evaluation.
 | Criterion | Points | What judges look for | WellLoop's answer |
 |---|---:|---|---|
 | Creativity | 10 | A fresh idea or an inventive use of Relate | Structured N-of-1 experiments as a graph, not another dashboard |
-| Relate and connected context | 30 | Relationships drive the main use case; judges can run and explore it easily | Phase comparison, evidence lineage, temporal paths and "what to test next" are traversals; a committed sample `.rl` and one-command queries |
+| Relate and connected context | 30 | Relationships drive the main use case; judges can run and explore it easily | Phase comparison, evidence lineage, temporal paths and "what to test next" are traversals; a committed sample `.rl`, one-command queries, and a zero-install 3D export |
 | Functionality and completeness | 25 | How much of the core use case works | One complete loop: question → evidence → experiment → evaluation |
 | Usefulness | 20 | A real problem for a clear user | People who want to learn from their own wellness data without becoming analysts |
-| Documentation and reproducibility | 15 | The README explains it and lets judges try it | `START_HERE.md` quick paths, a seeded store, exact CLI commands, no hidden setup |
+| Documentation and reproducibility | 15 | The README explains it and lets judges try it | `START_HERE.md` quick paths, a seeded store, exact CLI commands, embedded screenshots and CI that rebuilds the store |
 
 The 30-point category explicitly includes *how easily judges can use the
 submission, run it, and explore it*. Reproducibility is therefore worth far
@@ -592,11 +592,16 @@ risk-hub layout would communicate the wrong product.
 
 ### Implementation
 
--   Generate a small `graph3d.json` from a Cypher query at build time, or serve
-    it from the same FastAPI process. Do not let the 3D page become a second
-    source of truth.
+-   Generate the payload with the same `graph_payload` query the app serves at
+    `/api/graph`. Do not let the 3D page become a second source of truth.
 -   Use `3d-force-graph`, `react-force-graph-3d` or a small Three.js scene. The
-    library is not the differentiator; the layout is.
+    library is not the differentiator; the layout is. WellLoop vendors
+    `3d-force-graph` and pins the layout so the same store always looks the same.
+-   Ship a **zero-install static export** as well as the in-app view.
+    `scripts/export_3d.py` writes
+    `docs/demo/wellloop-3d.html`: one self-contained file with the library, the
+    graph payload and the renderer inlined, so a judge can double-click it with
+    no server, no install and no network. WebGL is the only requirement.
 -   Provide a **2D fallback** (timeline or force graph) for performance and
     accessibility. Cap the visible graph at roughly 1,000--2,000 nodes, disable
     physics after layout settles and load details on demand.
@@ -605,7 +610,8 @@ risk-hub layout would communicate the wrong product.
 
 A browser/WASM "try it" page is a stretch goal: load the sample store and run
 five preset queries (evidence path, phase comparison, untested hypotheses,
-confounders, full-text habit search).
+confounders, full-text habit search). The static 3D export already gives judges
+the "see it without installing" path; the WASM query page is the deeper version.
 
 ## 5.6 Graph-native additions that earn the Relate points
 
@@ -1562,34 +1568,42 @@ wellloop/
 ├── README.md                  # use case, what connects to what, how Relate is used
 ├── pyproject.toml
 ├── Makefile
+├── .github/workflows/tests.yml # tests + committed-store rebuild on every push
 ├── examples/
-│   ├── demo.rl                # committed single-file store
-│   └── demo-dir/              # optional JSON-codec directory for inspection
+│   └── demo.rl                # committed single-file store
 ├── fixtures/
 │   └── synthetic/             # generated daily records
 ├── scripts/
 │   ├── build_sample.py        # rebuilds examples/demo.rl
-│   ├── graph3d.py             # builds the 3D experiment ribbon
+│   ├── export_3d.py           # writes the self-contained 3D page
+│   ├── record_demo.py         # captioned demo video (Playwright + ffmpeg)
 │   └── graph_report.py        # counts and sample paths -> docs/GRAPH_REPORT.md
 ├── wellloop/
-│   ├── schema.cypher
+│   ├── schema.cypher          # constraints, indexes, full-text index
 │   ├── store.py               # connect, constraints, idempotent import
-│   ├── queries.py             # named queries: daily context, phases, evidence
+│   ├── seed.py                # synthetic data and the committed store
 │   ├── analytics.py           # associations, phase comparison, guardrails
 │   ├── experiments.py         # lifecycle and evaluation
-│   ├── seed.py                # synthetic data
+│   ├── api.py                 # FastAPI, one process owns the store
+│   ├── cli.py                 # seed / demo / serve
 │   └── mcp/
 │       └── server.py          # domain tools on top of read-only Relate MCP
 ├── web/
 │   ├── index.html
 │   ├── app.js                 # Today, Evidence, Experiment tabs
-│   └── graph3d.js             # time-axis ribbon, 2D fallback
+│   ├── graph.js               # 2D evidence timeline
+│   ├── graph3d.js             # time-axis ribbon
+│   └── vendor/3d-force-graph.min.js
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── GRAPH_SCHEMA.md
 │   ├── EXPERIMENTS.md
 │   ├── PRIVACY.md
-│   └── GRAPH_REPORT.md
+│   ├── DEMO_SCRIPT.md
+│   ├── DEVPOST.md             # paste-ready submission text
+│   ├── GRAPH_REPORT.md
+│   ├── demo/wellloop-3d.html  # generated, self-contained, no server
+│   └── images/                # README screenshots
 └── tests/
 ```
 
@@ -1605,22 +1619,25 @@ The demo should show one complete loop, not a tour of screens.
 
 ## 15.1 The 90-second video
 
--   **0--10s:** "I have 60 days of my own sleep and energy data. I keep asking
-    why my energy is low. My wellness app shows a chart; it cannot tell me
-    what connects to what."
--   **10--25s:** Ask the question. Show the graph path: late caffeine → later
-    sleep onset → lower next-day energy. Overlay the evidence window and
-    sample size. Say clearly: "association, not proof."
--   **25--45s:** Open Experiment Studio. Accept the proposed design: 7-day
-    baseline, 14-day intervention, primary outcome sleep onset, secondary
-    outcome energy, adherence question, confounders.
--   **45--65s:** Create the experiment. Show the new nodes and edges in the
-    graph. Show a daily adherence check-in and a confounder flag.
--   **65--80s:** Evaluate. Show `n`, adherence, missing days, the difference
-    and the `inconclusive`/supported state. Highlight the evidence path from
-    the result back to the observations.
--   **80--90s:** "Every number is traceable. The graph is the product. Relate
-    runs inside the app; the store is one file."
+The implemented shot list lives in `docs/DEMO_SCRIPT.md` and is reproduced by
+`make video` (Playwright + ffmpeg, captions burned in, throwaway server on a
+temporary copy of the store):
+
+-   **0--6s:** "90 days of sleep, habits and energy — one local graph." Show the
+    Today tab.
+-   **6--22s:** The association: afternoon caffeine → 45 minutes later sleep
+    onset → lower next-day energy. Show the window, `n=31 vs 55`, and the 10
+    incomplete days. Say clearly: "association, not proof."
+-   **22--34s:** Experiment Studio: a 14-day baseline and a 20-day
+    intervention, a plan locked before the data, adherence and confounders.
+-   **34--54s:** The stored result: 41 minutes earlier, 95% CI −67 to −15, 88%
+    adherence, confounders flagged. Open the 3D ribbon and rotate it.
+-   **54--63s:** "Same store, same query — one file a judge can inspect." End on
+    the header's live "449 nodes · 1,063 relationships · Relate 1.6.0".
+
+A silent captioned draft is produced at `artifacts/wellloop-demo.mp4`; replace
+it with a narrated take if desired. The paste-ready Devpost text is in
+`docs/DEVPOST.md`.
 
 ## 15.2 What judges should see
 
@@ -1635,7 +1652,7 @@ The demo should show one complete loop, not a tour of screens.
 
 ## 15.3 Demo data
 
-Use a synthetic person with 60--90 days of:
+Use a synthetic person with 90 days of:
 
 -   sleep duration and onset variation,
 -   daily energy check-ins,

@@ -24,6 +24,9 @@ dev = [
 mcp = [
   "mcp>=2",
 ]
+video = [
+  "playwright>=1.48",
+]
 
 [project.scripts]
 wellloop = "wellloop.cli:main"

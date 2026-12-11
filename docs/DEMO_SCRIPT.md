@@ -2,6 +2,18 @@
 
 Record the browser at <http://127.0.0.1:8000> after `make demo`.
 
+To produce a captioned draft automatically (starts its own throwaway server on
+a temporary copy of the store, drives the tabs and the 3D ribbon, burns in the
+captions, writes an MP4):
+
+```bash
+uv pip install --python .venv/bin/python -e ".[video]"   # once
+make video                                                # -> artifacts/wellloop-demo.mp4
+```
+
+`ffmpeg` must be on `PATH`. Replace the draft narration with your own voice if
+you prefer; the timings below line up with the automatic recording.
+
 | Time | Screen | Narration |
 |---|---|---|
 | 0--10s | Today tab | "I have 90 days of my own sleep, habits and energy. My wellness app shows a chart; it cannot tell me what connects to what." |

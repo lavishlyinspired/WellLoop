@@ -1,5 +1,7 @@
 # WellLoop
 
+[![tests](https://github.com/lavishlyinspired/WellLoop/actions/workflows/tests.yml/badge.svg)](https://github.com/lavishlyinspired/WellLoop/actions/workflows/tests.yml)
+
 **A personal wellness experiment OS on one embedded Relate graph.**
 
 WellLoop connects sleep, habits and self-reported energy in a local graph,
@@ -8,6 +10,14 @@ and evaluates the result with the evidence path attached.
 
 Not a wearable dashboard. Not a medical device. Not a chatbot floating above
 your data.
+
+> **For judges — 1 minute.** Open [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)
+> in any browser: one self-contained file, no install, no server, just the
+> committed graph in 3D. Then `make setup && make demo` and open
+> <http://127.0.0.1:8000>. **5 minutes:** [`START_HERE.md`](START_HERE.md) has
+> copy-paste `relate query` commands against the committed store. A 90-second
+> walkthrough script is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md); the
+> paste-ready Devpost write-up is in [`docs/DEVPOST.md`](docs/DEVPOST.md).
 
 ```mermaid
 flowchart LR
@@ -41,6 +51,20 @@ WellLoop answers one question end to end:
 
 Then it runs a 14-day baseline and a 20-day intervention, evaluates the
 change, and stores the result and its evidence path in the graph.
+
+## Screenshots
+
+| Today | Evidence |
+|---|---|
+| ![Today tab: sleep, habits, energy and data gaps](docs/images/today.png) | ![Evidence tab: association, window, sample size, confounders](docs/images/evidence.png) |
+
+| Experiment studio | 3D experiment ribbon |
+|---|---|
+| ![Experiment studio: phases, adherence, result, confounders](docs/images/experiment.png) | ![3D experiment graph: date, outcome and phase](docs/images/static-3d.png) |
+
+The 3D image is a screenshot of
+[`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html), which opens with no
+install and no server.
 
 ## What connects to what
 
@@ -90,6 +114,20 @@ working set in memory, no built-in auth or encryption. The demo is
 single-user, local and synthetic; encryption and multi-user hosting are
 explicitly out of scope.
 
+### Where Relate does the work
+
+| What the person gets | What Relate does | Where |
+|---|---|---|
+| Caffeine today → sleep tonight → energy tomorrow | `(:Day)-[:NEXT_DAY]->(:Day)` traversal | `wellloop/schema.cypher`, `wellloop/analytics.py` |
+| Phase comparison in one query | `Experiment → Phase → Day → Sleep/Mood` traversal | `wellloop/analytics.py` |
+| Every number traceable | `Insight → EvidenceWindow → Day` lineage | `wellloop/analytics.py` |
+| "What should I test next?" | untested `Hypothesis` traversal | `wellloop/analytics.py` |
+| Confounders that touch a window | `Confounder → Day` and `Confounder → Phase` | `wellloop/seed.py` |
+| Missing data that is not zero | `CoverageWindow` nodes | `wellloop/seed.py` |
+| Fast lookup and search | constraints, indexes, full-text `SEARCH` | `wellloop/schema.cypher` |
+| An AI can read, never rewrite | `relate serve --mcp --read-only` plus domain tools | `wellloop/mcp/server.py` |
+| A 3D view from the same truth | one `MATCH` returns nodes and edges | `/api/graph`, `web/graph3d.js` |
+
 ## Quick start
 
 ```bash
@@ -98,6 +136,13 @@ make demo           # rebuild the synthetic store, then serve the app
 ```
 
 Open <http://127.0.0.1:8000>.
+
+### See the graph without installing anything
+
+Open [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html) directly in a
+browser. It is one self-contained HTML file with the committed store's graph,
+the 3D library and the renderer inlined. WebGL is the only requirement.
+Rebuild it after changing the store with `make graph3d`.
 
 Configuration is optional; the app has working defaults. Copy
 `.env.example` to `.env` only if you want to override them.
@@ -111,6 +156,13 @@ relate --version    # 1.6 or later
 ```
 
 No API key is required. The demo works without any model.
+
+### Demo video
+
+`make video` records a captioned 63-second walkthrough to
+`artifacts/wellloop-demo.mp4`. It starts a throwaway server on a temporary copy
+of the store, drives the three tabs and the 3D ribbon, and needs `.[video]` plus
+`ffmpeg`. The shot list is [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
 ## The loop
 
@@ -161,17 +213,44 @@ Neo4j Relate  ──  examples/demo.rl
 One process owns the store. Clients and MCP servers do not open the same
 `.rl` concurrently; Relate is single-process by design.
 
+## Where the data lives
+
+- Persistent store: [`examples/demo.rl`](examples/demo.rl) — one file, about
+  430 KB, 449 nodes and 1,063 relationships.
+- Rebuild it: `make sample`.
+- Graph report: [`docs/GRAPH_REPORT.md`](docs/GRAPH_REPORT.md).
+- Static 3D export: [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)
+  (`make graph3d`).
+
+The store is synthetic, committed, and inspectable with the `relate` CLI.
+Nothing here needs a server, an account or a model.
+
 ## Project structure
 
 ```text
 wellloop/
 ├── START_HERE.md
 ├── README.md
+├── pyproject.toml
+├── Makefile
+├── .github/workflows/tests.yml
 ├── examples/demo.rl
 ├── fixtures/synthetic/
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── GRAPH_SCHEMA.md
+│   ├── EXPERIMENTS.md
+│   ├── PRIVACY.md
+│   ├── DEMO_SCRIPT.md
+│   ├── DEVPOST.md
+│   ├── GRAPH_REPORT.md
+│   ├── demo/wellloop-3d.html
+│   └── images/
 ├── scripts/
 │   ├── build_sample.py
-│   └── graph_report.py
+│   ├── graph_report.py
+│   ├── export_3d.py
+│   └── record_demo.py
 ├── wellloop/
 │   ├── schema.cypher
 │   ├── store.py
@@ -186,12 +265,6 @@ wellloop/
 │   ├── graph.js
 │   ├── graph3d.js
 │   └── vendor/3d-force-graph.min.js
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── GRAPH_SCHEMA.md
-│   ├── EXPERIMENTS.md
-│   ├── PRIVACY.md
-│   └── GRAPH_REPORT.md
 └── tests/
 ```
 
@@ -213,7 +286,8 @@ make test
 
 The suite checks the seeded shape, the planted association, the evaluated
 experiment, evidence lineage, the next-experiment query, graph payload and an
-API smoke test.
+API smoke test. The same suite runs on every push in
+[GitHub Actions](.github/workflows/tests.yml).
 
 ## Privacy
 

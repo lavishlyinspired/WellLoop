@@ -16,6 +16,11 @@ make demo
 
 Open <http://127.0.0.1:8000>.
 
+No install at all? Open [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)
+straight from the repository. It is one self-contained file with the committed
+graph, the 3D library and the renderer inlined; double-click it and rotate the
+whole 90-day graph. Rebuild it with `make graph3d`.
+
 1. The **Today** tab shows the demo person's sleep, habits, energy and data gaps.
 2. The **Evidence** tab shows the association: afternoon caffeine → later
    sleep onset → lower next-day energy, with the evidence window and `n`.
@@ -96,6 +101,10 @@ Run the tests:
 make test
 ```
 
+The same suite runs on every push in
+[GitHub Actions](.github/workflows/tests.yml) and rebuilds the committed
+store first, so the sample and the tests cannot drift apart.
+
 ## 15 minutes
 
 1. Open **Experiment Studio**.
@@ -155,7 +164,8 @@ asking us anything. A directory or in-memory store would add no value here.
 - No encryption, authentication or RBAC. Those are application-layer work.
 - The association is observational, not causal.
 - The demo is wellness self-observation, not diagnosis or treatment.
-- 3D needs WebGL; the 2D evidence timeline is the fallback.
+- 3D needs WebGL; the 2D evidence timeline is the fallback, and the static
+  `docs/demo/wellloop-3d.html` export is the no-server fallback.
 - The view is generated from the same store; it is not a second source of
   truth.
 

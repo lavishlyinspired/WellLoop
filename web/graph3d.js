@@ -144,7 +144,13 @@
       .enableNodeDrag(false)
       .cooldownTicks(0)
       .warmupTicks(0)
-      .cameraPosition({ x: 0, y: 40, z: 260 });
+      // Fit the whole date axis: ~9 world units per day, so pull the camera
+      // back as the span grows instead of cropping the first and last weeks.
+      .cameraPosition({
+        x: -90,
+        y: 150,
+        z: Math.max(340, span * 7.8),
+      });
 
     graph.graphData({ nodes: decorated, links });
 
