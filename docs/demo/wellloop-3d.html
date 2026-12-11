@@ -283,7 +283,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     box-shadow: 0 6px 16px rgba(102,86,201,.30); }
   .wl3d-btn.wide { width:auto; padding:0 12px; font:600 12px/1 Inter,system-ui,sans-serif; gap:6px; grid-auto-flow:column; }
   .wl3d-btn[data-action="back"] { display:none; }
-  body.graph-overlay .wl3d-btn[data-action="back"] { display:grid; }
+  body.graph-overlay .wl3d-btn[data-action="back"] { display:inline-flex; align-items:center; gap:6px; }
   .wl3d-divider { width:1px; height:20px; background:#ece6f1; margin:0 3px; }
 
   /* collapsible layers dock */
@@ -636,7 +636,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
         <span class="wl3d-counts">${nodes.length} nodes · ${links.length} links · ${relateVersion}</span>
       </div>
       <div class="wl3d-actions">
-        <button type="button" class="wl3d-btn" data-action="back" title="Back">${ICON.back}</button>
+        <button type="button" class="wl3d-btn wide" data-action="back" title="Back to Relate">${ICON.back}<span>Back</span></button>
         <button type="button" class="wl3d-btn" data-action="help" title="How to explore">${ICON.help}</button>
         <button type="button" class="wl3d-btn" data-action="layers" title="Show layers">${ICON.layers}</button>
         <span class="wl3d-divider"></span>

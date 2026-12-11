@@ -65,13 +65,20 @@ change, and stores the result and its evidence path in the graph.
 |---|---|
 | ![Experiments page: phases, adherence, result, confounders](docs/images/experiment.png) | ![Read-only Cypher presets with live results and timing](docs/images/console.png) |
 
-| Dedicated graph page (orbit/zoom) | Zero-install static export |
+| Dedicated 3D graph | In-app Run page (Relate WASM) |
 |---|---|
-| ![3D timeline graph: date, outcome and experiment cluster](docs/images/graph-orbit.png) | ![Static 3D export with no server](docs/images/static-3d.png) |
+| ![3D timeline graph with the node inspector](docs/images/graph-orbit.png) | ![Run page: query the same store in Relate WebAssembly](docs/images/run.png) |
 
-The last image is a screenshot of the
+| Zero-install static export |
+|---|
+| ![Static 3D export with no server](docs/images/static-3d.png) |
+
+The graph, the console and the Run page all read the same committed store. The
+last image is a screenshot of the
 [live 3D export](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html),
-which opens with no install and no server.
+which opens with no install and no server; the
+[Run page](https://lavishlyinspired.github.io/WellLoop/try/) runs Relate's
+WebAssembly build in the browser.
 
 ## What connects to what
 

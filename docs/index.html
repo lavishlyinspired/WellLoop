@@ -4,67 +4,335 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>WellLoop — a personal wellness graph on Relate</title>
+  <meta name="description" content="WellLoop connects sleep, habits and energy in one embedded Neo4j Relate graph, runs small N-of-1 experiments and stores each result with its evidence path." />
+  <meta property="og:title" content="WellLoop — a personal wellness graph on Relate" />
+  <meta property="og:description" content="A calm wellness app whose intelligence is one local Relate graph. Explore it in 3D or query it in your browser." />
   <style>
     :root {
-      --ink: #302d3a; --muted: #898493; --line: #eee8f0; --canvas: #f7f5fb;
-      --violet: #6656c9; --sans: Inter, ui-sans-serif, system-ui, sans-serif;
+      --ink: #302d3a;
+      --muted: #898493;
+      --line: #eee8f0;
+      --paper: #fffdfd;
+      --canvas: #f7f5fb;
+      --lav: #e7ddfb;
+      --lav-soft: #f3efff;
+      --violet: #6656c9;
+      --electric: #5c67ef;
+      --rose: #c96b8f;
+      --green: #4f9d7f;
+      --shadow: 0 18px 50px rgba(68, 54, 100, 0.1);
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
       --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
-      margin: 0; min-height: 100vh; color: var(--ink); font: 15px/1.55 var(--sans);
+      margin: 0;
+      color: var(--ink);
+      font: 15px/1.6 var(--sans);
       background:
-        radial-gradient(1100px 700px at 12% 8%, #efe9ff, transparent 60%),
-        radial-gradient(900px 600px at 90% 12%, #e6f0ff, transparent 60%),
-        radial-gradient(800px 600px at 55% 110%, #ffe9f1, transparent 60%),
+        radial-gradient(1100px 720px at 10% 4%, #efe8ff, transparent 60%),
+        radial-gradient(900px 620px at 92% 10%, #e4efff, transparent 60%),
+        radial-gradient(820px 620px at 52% 112%, #ffe8f1, transparent 62%),
         var(--canvas);
+      -webkit-font-smoothing: antialiased;
     }
-    .page { max-width: 960px; margin: 0 auto; padding: 56px 24px; }
-    .dot { width: 14px; height: 14px; border-radius: 50%; background: #5cc4b0;
-      box-shadow: 0 0 0 5px rgba(92,196,176,.18); display: inline-block; }
-    .eyebrow { font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
-      color: #8274c5; font-weight: 800; margin: 26px 0 8px; }
-    h1 { font: 500 42px/1.08 var(--serif); letter-spacing: -0.8px; margin: 0 0 14px; }
-    p.lead { color: var(--muted); max-width: 620px; margin: 0 0 30px; font-size: 15px; }
-    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    a.card { display: block; background: #fff; border: 1px solid var(--line);
-      border-radius: 20px; padding: 22px; color: var(--ink); text-decoration: none;
-      box-shadow: 0 18px 50px rgba(68,54,100,.1); transition: transform .16s ease, box-shadow .16s ease; }
-    a.card:hover { transform: translateY(-3px); box-shadow: 0 26px 60px rgba(68,54,100,.14); }
-    a.card h2 { margin: 0 0 6px; font: 600 20px/1.2 var(--serif); }
-    a.card p { margin: 0; color: var(--muted); font-size: 13px; }
-    a.card .tag { display: inline-block; margin-top: 12px; font-size: 10px; font-weight: 700;
-      letter-spacing: .04em; text-transform: uppercase; color: #6859b5; background: #eee8ff;
-      border-radius: 999px; padding: 5px 9px; }
-    .repo { margin-top: 30px; font-size: 13px; color: var(--muted); }
-    .repo a { color: var(--violet); }
-    @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
+    a { color: inherit; }
+    code {
+      font: 0.88em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f3effc; color: #5a47c4; padding: 1px 6px; border-radius: 5px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* nav */
+    .nav {
+      position: sticky; top: 0; z-index: 30;
+      backdrop-filter: blur(16px);
+      background: rgba(251, 250, 255, 0.78);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-in {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      height: 66px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 13px;
+      background: linear-gradient(145deg, #8a78ed, #5c67ef 58%, #a8a0ff);
+      color: #fff; display: grid; place-items: center;
+      font: 24px/1 var(--serif);
+      box-shadow: 0 10px 24px rgba(92, 103, 239, 0.24);
+    }
+    .brand b { font: 600 19px/1.1 var(--serif); letter-spacing: -0.4px; display: block; }
+    .brand small { display: block; font-size: 9px; letter-spacing: 0.11em; text-transform: uppercase; color: var(--muted); }
+    .nav-links { display: flex; align-items: center; gap: 6px; }
+    .nav-links a {
+      text-decoration: none; font-size: 12.5px; font-weight: 600; color: #56506a;
+      padding: 8px 12px; border-radius: 10px; transition: background 0.16s ease, color 0.16s ease;
+    }
+    .nav-links a:hover { background: #f1ecfd; color: var(--violet); }
+    .nav-links a.solid {
+      color: #fff; background: linear-gradient(120deg, #7668dc, #5d69ee);
+      box-shadow: 0 8px 20px rgba(102, 86, 201, 0.26);
+    }
+    .nav-links a.solid:hover { color: #fff; filter: brightness(1.04); }
+
+    /* hero */
+    .hero { padding: 68px 0 30px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 44px; align-items: center; }
+    .eyebrow {
+      font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+      color: #8274c5; font-weight: 800; margin: 0 0 12px;
+    }
+    h1 { font: 500 52px/1.05 var(--serif); letter-spacing: -1.4px; margin: 0 0 16px; }
+    h1 em { font-style: italic; color: var(--violet); }
+    .lead { color: #625d72; max-width: 560px; margin: 0 0 26px; font-size: 16px; }
+    .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      text-decoration: none; font-weight: 700; font-size: 13px;
+      padding: 12px 18px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--paper); color: #4b4560;
+      box-shadow: 0 8px 22px rgba(68, 54, 100, 0.08);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(68, 54, 100, 0.14); }
+    .btn.primary { color: #fff; border-color: transparent; background: linear-gradient(120deg, #7668dc, #5d69ee); }
+    .btn svg { width: 15px; height: 15px; }
+
+    .hero-card {
+      background: rgba(255, 253, 253, 0.8);
+      border: 1px solid var(--line); border-radius: 24px;
+      padding: 20px; box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+    .hero-card h3 { margin: 0 0 12px; font: 600 14px/1.2 var(--sans); color: #55506a; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat { background: #faf8fe; border: 1px solid #f0eaf7; border-radius: 14px; padding: 12px 14px; }
+    .stat span { display: block; font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: #a49db1; }
+    .stat b { display: block; margin-top: 3px; font: 600 24px/1.1 var(--serif); }
+    .pulse { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: #4f9d7f; font-weight: 700; margin-bottom: 12px; }
+    .pulse i { width: 8px; height: 8px; border-radius: 50%; background: #5cc4b0; box-shadow: 0 0 0 4px rgba(92, 196, 176, 0.2); }
+
+    /* sections */
+    section.block { padding: 34px 0; }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    h2 { font: 500 32px/1.12 var(--serif); letter-spacing: -0.6px; margin: 0; }
+    .section-head p { margin: 6px 0 0; color: var(--muted); max-width: 620px; font-size: 14px; }
+
+    .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .feature {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
+      padding: 22px; box-shadow: var(--shadow);
+    }
+    .feature .ico {
+      width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+      background: var(--lav-soft); color: var(--violet); margin-bottom: 13px;
+    }
+    .feature .ico svg { width: 20px; height: 20px; }
+    .feature h3 { margin: 0 0 6px; font: 600 18px/1.25 var(--serif); }
+    .feature p { margin: 0; color: #6b6579; font-size: 13.5px; }
+
+    /* gallery */
+    .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    figure.shot { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+    figure.shot img { display: block; width: 100%; height: auto; }
+    figure.shot figcaption { padding: 12px 16px; font-size: 12px; color: #6b6579; border-top: 1px solid var(--line); }
+    figure.shot figcaption b { color: var(--ink); }
+
+    /* steps */
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: step; }
+    .step { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 20px; box-shadow: var(--shadow); position: relative; }
+    .step::before {
+      counter-increment: step; content: counter(step);
+      width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+      background: linear-gradient(120deg, #7668dc, #5d69ee); color: #fff;
+      font: 700 13px/1 var(--sans); margin-bottom: 12px;
+      box-shadow: 0 8px 18px rgba(102, 86, 201, 0.26);
+    }
+    .step b { display: block; font-size: 14px; margin-bottom: 4px; }
+    .step p { margin: 0; color: #6b6579; font-size: 12.5px; }
+    .step code { background: #f3effc; border-radius: 6px; padding: 1px 6px; font-size: 11.5px; color: #5a47c4; }
+
+    /* rubric */
+    .rubric { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+    .rubric table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .rubric th, .rubric td { text-align: left; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+    .rubric th { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #8274c5; background: #faf8fe; }
+    .rubric tr:last-child td { border-bottom: 0; }
+    .rubric td:first-child { font-weight: 700; white-space: nowrap; }
+    .rubric td:last-child { color: #6b6579; }
+    .pts { font-weight: 800; color: var(--violet); }
+
+    footer { padding: 44px 0 60px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); margin-top: 30px; }
+    footer a { color: var(--violet); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 46px; }
+      h1 { font-size: 40px; }
+      .features, .gallery { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr; }
+      .nav-links a:not(.solid) { display: none; }
+    }
+    @media (max-width: 520px) {
+      h1 { font-size: 33px; }
+      .stat-grid { grid-template-columns: 1fr 1fr; }
+      .section-head { flex-direction: column; align-items: flex-start; }
+    }
   </style>
 </head>
 <body>
-  <div class="page">
-    <div class="eyebrow"><span class="dot"></span> WellLoop</div>
-    <h1>A personal wellness graph on Relate.</h1>
-    <p class="lead">
-      WellLoop connects sleep, habits and energy in one embedded Relate graph,
-      finds a pattern worth testing, runs a small experiment and stores the
-      result with its evidence path.
-    </p>
-    <div class="cards">
-      <a class="card" href="try/">
-        <h2>Query the graph</h2>
-        <p>Run Relate in your browser — WebAssembly, no install — with preset queries and an editable Cypher editor.</p>
-        <span class="tag">Relate WASM</span>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="./">
+        <span class="logo" aria-hidden="true">W</span>
+        <span><b>WellLoop</b><small>Personal wellness intelligence</small></span>
       </a>
-      <a class="card" href="demo/wellloop-3d.html">
-        <h2>Explore it in 3D</h2>
-        <p>The full experiment timeline as a self-contained 3D graph: orbit, zoom and inspect every node.</p>
-        <span class="tag">3D graph</span>
-      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">What it is</a>
+        <a href="#screens">Screens</a>
+        <a href="#judges">For judges</a>
+        <a href="try/">Run queries</a>
+        <a class="solid" href="demo/wellloop-3d.html">Open the 3D graph →</a>
+      </nav>
     </div>
-    <p class="repo">
-      Source and full app (FastAPI + Relate): <a href="https://github.com/lavishlyinspired/WellLoop">github.com/lavishlyinspired/WellLoop</a>
-    </p>
-  </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <section class="hero">
+        <div>
+          <div class="eyebrow"><span class="pulse"><i></i>Neo4j Relate · embedded graph</span></div>
+          <h1>Your wellness, as a <em>graph</em> you can question.</h1>
+          <p class="lead">
+            WellLoop connects sleep, habits and self-reported energy in one local Relate
+            store. It finds a pattern worth testing, runs a small N-of-1 experiment, and
+            keeps the result attached to the exact days behind it — traversable, not a table.
+          </p>
+          <div class="ctas">
+            <a class="btn primary" href="demo/wellloop-3d.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+              Explore the 3D graph
+            </a>
+            <a class="btn" href="try/">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l11 7.5-11 7.5z"/></svg>
+              Run Relate in your browser
+            </a>
+            <a class="btn" href="https://github.com/lavishlyinspired/WellLoop">Source</a>
+          </div>
+        </div>
+        <aside class="hero-card" aria-label="Store at a glance">
+          <span class="pulse"><i></i>Live committed store</span>
+          <h3>One <code>.rl</code> file · everything is a node</h3>
+          <div class="stat-grid">
+            <div class="stat"><span>Nodes</span><b>449</b></div>
+            <div class="stat"><span>Relationships</span><b>1,063</b></div>
+            <div class="stat"><span>Labels</span><b>18</b></div>
+            <div class="stat"><span>Relationship types</span><b>25</b></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="block" id="features">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Why a graph</div>
+            <h2>The relationships are the product.</h2>
+            <p>Not a table of rows with a graph bolted on. Every feature is a traversal over the same embedded store.</p>
+          </div>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="13" cy="18" r="2.5"/><path d="M8.2 8.4l3.4 7.4M8 6.4l7.7-.3M16.6 8l-2.5 7.4"/></svg></div>
+            <h3>Connected context</h3>
+            <p>Caffeine today → sleep tonight → energy tomorrow is a real path across <code>Day</code>, <code>SleepSession</code> and <code>MoodEntry</code>.</p>
+          </article>
+          <article class="feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M10 4v6l-4.5 8a2.4 2.4 0 002.1 3.5h8.8a2.4 2.4 0 002.1-3.5L14 10V4"/></svg></div>
+            <h3>Experiments, not guesses</h3>
+            <p>A hypothesis becomes a locked plan with baseline and intervention phases; the result is a node with confidence intervals and adherence.</p>
+          </article>
+          <article class="feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V13M9 19V8M14 19V11M19 19V6"/></svg></div>
+            <h3>Evidence lineage</h3>
+            <p>Every claim traces back through <code>SUPPORTED_BY → CONTAINS → Day</code>, so you can inspect the exact days and never mistake association for cause.</p>
+          </article>
+          <article class="feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-3 7.4-7 10-4-2.6-7-5.6-7-10V6l7-3z"/><path d="M9.2 12l2 2 3.6-3.8"/></svg></div>
+            <h3>Local by design</h3>
+            <p>One embedded <code>.rl</code> file, read-only MCP for AI, no cloud and no auth in the demo. Synthetic person, real traversals.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="block" id="screens">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">A calm surface</div>
+            <h2>Consumer-simple on the surface.</h2>
+            <p>Pastel, legible and quiet — while the graph does the work underneath.</p>
+          </div>
+        </div>
+        <div class="gallery">
+          <figure class="shot"><img src="images/today.png" alt="Today tab with sleep, habits and energy" loading="lazy" /><figcaption><b>Today</b> — sleep, habits, energy and honest data gaps.</figcaption></figure>
+          <figure class="shot"><img src="images/evidence.png" alt="Evidence tab with association and evidence path" loading="lazy" /><figcaption><b>Evidence</b> — an association with its window, sample size and confounders.</figcaption></figure>
+          <figure class="shot"><img src="images/experiment.png" alt="Experiment page with phases and result" loading="lazy" /><figcaption><b>Experiments</b> — phases, adherence, result and the days behind it.</figcaption></figure>
+          <figure class="shot"><img src="images/console.png" alt="Relate Cypher console with live results" loading="lazy" /><figcaption><b>Relate console</b> — read-only Cypher presets with live rows and timing.</figcaption></figure>
+          <figure class="shot"><img src="images/graph-orbit.png" alt="3D timeline graph with the node inspector" loading="lazy" /><figcaption><b>3D graph</b> — orbit the store; the inspector lists every edge and drills down.</figcaption></figure>
+          <figure class="shot"><img src="images/run.png" alt="In-app Run page with the Relate WebAssembly query editor" loading="lazy" /><figcaption><b>Run</b> — the same store in Relate WebAssembly, editable Cypher, no server.</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="block" id="judges">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">For judges</div>
+            <h2>See Relate do the work in 60 seconds.</h2>
+          </div>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <b>Open the 3D graph</b>
+            <p>No install, no server. Click any node to inspect it; connections drill down and the inspector lists every edge.</p>
+          </div>
+          <div class="step">
+            <b>Run a query</b>
+            <p>On the <a href="try/">WASM page</a>, run a preset such as <em>Evidence lineage</em> or semantic search, then edit the Cypher yourself.</p>
+          </div>
+          <div class="step">
+            <b>Run the app locally</b>
+            <p><code>make setup && make demo</code> then open <code>localhost:8000</code>. The Relate page shows the same file, the queries and their timing.</p>
+          </div>
+        </div>
+
+        <div class="section-head" style="margin-top:30px">
+          <div>
+            <div class="eyebrow">Rubric map</div>
+            <h2>Where the points come from.</h2>
+          </div>
+        </div>
+        <div class="rubric">
+          <table>
+            <thead><tr><th>Criterion</th><th>How WellLoop answers it</th><th>Points</th></tr></thead>
+            <tbody>
+              <tr><td>Relate &amp; connected context</td><td>Phase comparison, evidence lineage, temporal paths and “what to test next” are all traversals; judges run them in the console and the browser.</td><td class="pts">30</td></tr>
+              <tr><td>Functionality</td><td>Seeded store, experiments, evaluation, 3D graph, semantic search, shortest path, import/export.</td><td class="pts">25</td></tr>
+              <tr><td>Usefulness</td><td>Answers a real question: does this habit move my sleep and energy, and how confident can I be?</td><td class="pts">20</td></tr>
+              <tr><td>Documentation &amp; reproducibility</td><td>Public repo, committed <code>.rl</code>, one-command setup, <code>make verify</code> fingerprint, CI.</td><td class="pts">15</td></tr>
+              <tr><td>Creativity</td><td>A wellness app whose intelligence is a graph — evidence as a path, not a chart.</td><td class="pts">10</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      WellLoop · Apache-2.0 · tagged <code>relate</code> and <code>relate-neo4j-hackathon</code> ·
+      <a href="https://github.com/lavishlyinspired/WellLoop">github.com/lavishlyinspired/WellLoop</a><br />
+      Synthetic data only. Wellness, not diagnosis. Associations are never turned into causal claims.
+    </div>
+  </footer>
 </body>
 </html>

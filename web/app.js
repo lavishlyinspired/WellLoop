@@ -372,6 +372,24 @@
 
     $("#checkin-shortcut").addEventListener("click", () => openCheckinModal());
 
+    $$(".utility [data-rail]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const what = button.dataset.rail;
+        if (what === "search") {
+          showPage("graph");
+          setTimeout(() => $("#graph-search").focus(), 80);
+        } else if (what === "checkin") {
+          openCheckinModal();
+        } else if (what === "import") {
+          openImportModal();
+        } else if (what === "privacy") {
+          openPrivacyModal();
+        } else if (what === "help") {
+          openGraphHelpModal();
+        }
+      });
+    });
+
     document.addEventListener("click", (event) => {
       const openCheckin = event.target.closest("[data-open-checkin]");
       if (openCheckin) {
@@ -430,7 +448,7 @@
   }
 
   function showPage(name) {
-    const valid = ["today", "evidence", "experiments", "graph", "relate"];
+    const valid = ["today", "evidence", "experiments", "graph", "relate", "run"];
     if (!valid.includes(name)) return;
     state.page = name;
     document.body.dataset.page = name;
@@ -448,10 +466,15 @@
       experiments: "Experiments",
       graph: "Graph",
       relate: "Relate",
+      run: "Run queries",
     };
     $("#crumb").textContent = labels[name] || name;
     history.replaceState(null, "", `#${name}`);
     bindGo();
+    if (name === "run") {
+      const frame = $("#run-frame");
+      if (frame && !frame.getAttribute("src")) frame.setAttribute("src", "/try/");
+    }
     if (name === "graph") {
       requestAnimationFrame(() => {
         ensureGraph();
@@ -490,7 +513,7 @@
           showPage("experiments");
           if (id) selectExperiment(id);
         } else if (action === "evidence") {
-          showPage("evidence");
+          openEvidenceFor(id);
         } else if (action === "evidence-path") {
           highlightEvidencePath(id);
         } else if (action === "back") {
@@ -499,6 +522,28 @@
       },
     });
     root.__wellloopView = state.graphView;
+  }
+
+  function openEvidenceFor(id) {
+    const key = String(id || "");
+    const insight = (state.insights || []).find((item) => String(item.id) === key);
+    const expInsight = key.match(/^insight:(exp-.+)$/);
+    const expWindow = key.match(/^ev:(exp-[^:]+):/);
+    const expResult = key.match(/^result:(exp-.+)$/);
+    const expId =
+      (insight && insight.claimType === "experiment_result" ? key.replace(/^insight:/, "") : null) ||
+      (expInsight && expInsight[1]) ||
+      (expWindow && expWindow[1]) ||
+      (expResult && expResult[1]) ||
+      null;
+    // Experiment-derived evidence lives with the experiment that produced it.
+    if (expId) {
+      showPage("experiments");
+      selectExperiment(expId);
+      return;
+    }
+    state.evidenceInsightId = (insight && insight.id) || "insight-caffeine-sleep-energy";
+    showPage("evidence");
   }
 
   function focusNode(id) {
@@ -1865,7 +1910,7 @@
         <div class="head-actions">
           <span class="pill derived">Relate ${esc(state.health?.relate || "")}</span>
           <button class="btn secondary" type="button" id="import-data-cta">Import data</button>
-          <a class="btn secondary" href="/try/" target="_blank" rel="noreferrer">Try in browser →</a>
+          <button class="btn secondary" type="button" data-go="run">Run queries →</button>
           <a class="btn secondary" href="/demo/wellloop-3d.html" target="_blank" rel="noreferrer">3D export ↗</a>
           <button class="btn" type="button" data-go="graph">Open the graph →</button>
         </div>
@@ -1926,43 +1971,54 @@
       </div>
 
       <div class="relate-lower">
-        <div class="card schema-map-card">
-          <div class="cardhead"><div><h3>Schema map</h3><p>Click a label to highlight every node with it</p></div><span class="badge">${labels.length} labels</span></div>
-          ${schemaMapHtml(labels)}
-          <details class="schema-details">
-            <summary class="eyebrow">Labels · relationships · properties</summary>
-            <div class="seg" id="schema-tabs">
-              <button type="button" class="on" data-tab="labels">Labels</button>
-              <button type="button" data-tab="rels">Relationships</button>
-              <button type="button" data-tab="props">Properties</button>
+        <details class="card relate-system">
+          <summary>
+            <div>
+              <div class="eyebrow">System</div>
+              <h3>Schema, MCP &amp; limits</h3>
             </div>
-            <div id="schema-body" class="schema-body">${schemaFor("labels")}</div>
-            <div class="schema-rule">
-              <div class="eyebrow">Temporal rule</div>
-              <p>A sleep session belongs to the <b>wake-up day</b>, so caffeine today → sleep tonight → energy tomorrow is a real path.</p>
-              <code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code>
-              <p class="mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code></p>
+            <span class="pill">details</span>
+          </summary>
+          <div class="relate-system-body">
+            <div class="card schema-map-card">
+              <div class="cardhead"><div><h3>Schema map</h3><p>Click a label to highlight every node with it</p></div><span class="badge">${labels.length} labels</span></div>
+              ${schemaMapHtml(labels)}
+              <details class="schema-details">
+                <summary class="eyebrow">Labels · relationships · properties</summary>
+                <div class="seg" id="schema-tabs">
+                  <button type="button" class="on" data-tab="labels">Labels</button>
+                  <button type="button" data-tab="rels">Relationships</button>
+                  <button type="button" data-tab="props">Properties</button>
+                </div>
+                <div id="schema-body" class="schema-body">${schemaFor("labels")}</div>
+                <div class="schema-rule">
+                  <div class="eyebrow">Temporal rule</div>
+                  <p>A sleep session belongs to the <b>wake-up day</b>, so caffeine today → sleep tonight → energy tomorrow is a real path.</p>
+                  <code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code>
+                  <p class="mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code></p>
+                </div>
+              </details>
             </div>
-          </details>
-        </div>
 
-        <div class="card mcp-card">
-          <div class="cardhead"><div><h3>Read-only MCP</h3><p>An AI can read, never rewrite</p></div><span class="pill derived">stdio</span></div>
-          <p class="note">Relate serves the same file read-only, plus the product tools in <code>wellloop/mcp/server.py</code>.</p>
-          <pre class="mcp-cmd">relate serve --mcp stdio --database examples/demo.rl --read-only</pre>
-          <div class="mcp-tools"><code>get_daily_context</code><code>get_pattern</code><code>explain_insight</code><code>list_experiments</code><code>get_experiment</code><code>what_to_test_next</code></div>
-        </div>
+            <div class="card mcp-card">
+              <div class="cardhead"><div><h3>Read-only MCP</h3><p>An AI can read, never rewrite</p></div><span class="pill derived">stdio</span></div>
+              <p class="note">Relate serves the same file read-only, plus the product tools in <code>wellloop/mcp/server.py</code>.</p>
+              <pre class="mcp-cmd">relate serve --mcp stdio --database examples/demo.rl --read-only</pre>
+              <div class="mcp-tools"><code>get_daily_context</code><code>get_pattern</code><code>explain_insight</code><code>list_experiments</code><code>get_experiment</code><code>what_to_test_next</code></div>
+            </div>
 
-        <div class="card privacy-card">
-          <div class="cardhead"><div><h3>Privacy &amp; limits</h3><p>What this demo is, and is not</p></div><span class="pill">local</span></div>
-          <ul class="limit-list">
-            <li><b>Single file.</b> One <code>.rl</code> store, no cloud.</li>
-            <li><b>Synthetic.</b> No real person in the demo.</li>
-            <li><b>No auth or encryption.</b> Relate is embedded; the file stays local.</li>
-            <li><b>Wellness, not diagnosis.</b> Associations are not causal claims.</li>
-          </ul>
-          <button class="btn secondary small mt-12" type="button" id="privacy-details">Read the full boundary →</button>
-        </div>
+            <div class="card privacy-card">
+              <div class="cardhead"><div><h3>Privacy &amp; limits</h3><p>What this demo is, and is not</p></div><span class="pill">local</span></div>
+              <ul class="limit-list">
+                <li><b>Single file.</b> One <code>.rl</code> store, no cloud.</li>
+                <li><b>Synthetic.</b> No real person in the demo.</li>
+                <li><b>No auth or encryption.</b> Relate is embedded; the file stays local.</li>
+                <li><b>Wellness, not diagnosis.</b> Associations are not causal claims.</li>
+              </ul>
+              <button class="btn secondary small mt-12" type="button" id="privacy-details">Read the full boundary →</button>
+            </div>
+          </div>
+        </details>
       </div>`;
 
     const schemaBody = $("#schema-body");
@@ -2202,7 +2258,7 @@
   async function init() {
     bindShell();
     const hash = location.hash.replace("#", "");
-    if (["today", "evidence", "experiments", "graph", "relate"].includes(hash)) {
+    if (["today", "evidence", "experiments", "graph", "relate", "run"].includes(hash)) {
       state.page = hash;
     }
     try {
