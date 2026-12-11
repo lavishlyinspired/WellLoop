@@ -16,11 +16,13 @@ your data.
 > <https://lavishlyinspired.github.io/WellLoop/> (or the committed
 > [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)): one self-contained
 > file, no install, no server. Then `make setup && make demo` and open
-> <http://127.0.0.1:8000>, go to **Relate**, and press **Highlight in graph** on
-> a preset. **5 minutes:** [`START_HERE.md`](START_HERE.md) has copy-paste
-> `relate query` commands against the committed store. The assessment and
-> improvement plan is in [`HACKATHON_PLAN.md`](HACKATHON_PLAN.md); the
-> paste-ready Devpost write-up is in [`docs/DEVPOST.md`](docs/DEVPOST.md).
+> <http://127.0.0.1:8000>, go to **Relate**, and press a suggested question
+> under **Ask the Graph**: the answer, the exact Cypher and its timing appear,
+> and the same nodes can be highlighted in the graph. Then try a preset and
+> press **Highlight in graph**. **5 minutes:** [`START_HERE.md`](START_HERE.md)
+> has copy-paste `relate query` commands against the committed store. The
+> assessment and improvement plan is in [`HACKATHON_PLAN.md`](HACKATHON_PLAN.md);
+> the paste-ready Devpost write-up is in [`docs/DEVPOST.md`](docs/DEVPOST.md).
 
 ```mermaid
 flowchart LR
@@ -68,6 +70,10 @@ change, and stores the result and its evidence path in the graph.
 | Relate console | Live graph inside Relate |
 |---|---|
 | ![Read-only Cypher presets with live results and timing](docs/images/console.png) | ![Clicking a query row opens the graph canvas beside the console](docs/images/relate-inline.png) |
+
+| Ask the Graph |
+|---|
+| ![Question, evidence cards, exact Cypher and timing](docs/images/ask.png) |
 
 | Dedicated 3D graph | In-app Run page (Relate WASM) |
 |---|---|
