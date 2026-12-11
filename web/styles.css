@@ -2452,3 +2452,92 @@ body.modal-open {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- experiment result narrative ---------- */
+
+.result-lines {
+  list-style: none;
+  margin: 12px 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.result-lines li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5f596e;
+}
+
+.result-lines b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.result-lines small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #a49db1;
+}
+
+.result-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 6px;
+}
+
+.result-dot.sleep {
+  background: #8a78ed;
+}
+
+.result-dot.energy {
+  background: #e2779f;
+}
+
+.result-dot.adherence {
+  background: #5cc4b0;
+}
+
+.result-dot.factors {
+  background: #e5b84a;
+}
+
+.result-overall {
+  margin-bottom: 4px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #f7f3ff;
+  border: 1px solid #ece2f7;
+}
+
+.result-overall span {
+  display: block;
+  margin-bottom: 4px;
+  font: 800 9.5px/1 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8274c5;
+}
+
+.result-overall p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #5f596e;
+}
+
+.result-adherence {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f0eaf7;
+}
+
+.result-adherence .eyebrow {
+  margin-bottom: 8px;
+}

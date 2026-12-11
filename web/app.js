@@ -1141,52 +1141,156 @@
           <div class="exp-list">${list || `<p class="empty">No experiments.</p>`}</div>
         </div>
         <div class="detail-stack" id="experiment-detail">${detail ? renderExperimentDetail(detail) : `<div class="card"><p class="empty">Select an experiment.</p></div>`}</div>
-      </div>
-      <details class="card" id="new-experiment" style="margin-top:14px">
-        <summary class="eyebrow" style="cursor:pointer;margin:0">New experiment</summary>
-        <form id="create-experiment" class="mt-12">
-          <label>Name</label>
-          <input name="name" required value="Screen curfew" />
-          <label class="mt-8">Hypothesis</label>
-          <textarea name="hypothesis" required>Screen time after 22:00 may be associated with later sleep onset.</textarea>
-          <label class="mt-8">Behaviour</label>
-          <input name="behaviour" value="No screens after 22:00" />
-          <div class="form-grid mt-8">
-            <div><label>Baseline days</label><input type="number" name="baselineDays" value="14" min="1" max="90" /></div>
-            <div><label>Intervention days</label><input type="number" name="interventionDays" value="21" min="1" max="120" /></div>
-            <div class="full"><label>Start date (inside the seeded store)</label><input type="date" name="startDate" value="${defaultStartDate()}" /></div>
-          </div>
-          <label class="mt-8">Confounders</label>
-          <input name="confounders" value="travel, illness, late exercise, high stress" />
-          <div class="row end mt-12"><button class="btn" type="submit">Create experiment</button></div>
-          <p class="error" id="create-error"></p>
-        </form>
-      </details>`;
+      </div>`;
 
     $$("[data-select]", root).forEach((button) => {
       button.addEventListener("click", () => selectExperiment(button.dataset.select));
     });
-    $("#create-experiment").addEventListener("submit", createExperiment);
-    $("#new-experiment-cta").addEventListener("click", () => {
-      const details = $("#new-experiment");
-      if (details) details.open = true;
-      $("#new-experiment").scrollIntoView({ behavior: "smooth", block: "center" });
-    });
+    $("#new-experiment-cta").addEventListener("click", () => openNewExperimentModal());
     if (detail) bindExperimentDetail(detail);
     bindGo(root);
+  }
+
+  function openNewExperimentModal(hypothesis = "") {
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">New experiment</div><h3 id="modal-title">Design a small test</h3><p>Hypothesis, behaviour and a locked plan, stored in the same graph.</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <form id="create-experiment">
+        <div class="fields">
+          <div class="field full"><label>Name</label><input name="name" required value="Screen curfew" /></div>
+          <div class="field full"><label>Hypothesis</label><textarea name="hypothesis" rows="2" required>${esc(
+            hypothesis || "Screen time after 22:00 may be associated with later sleep onset."
+          )}</textarea></div>
+          <div class="field full"><label>Behaviour</label><input name="behaviour" value="No screens after 22:00" /></div>
+          <div class="field"><label>Baseline days</label><input type="number" name="baselineDays" value="14" min="1" max="90" /></div>
+          <div class="field"><label>Intervention days</label><input type="number" name="interventionDays" value="21" min="1" max="120" /></div>
+          <div class="field full"><label>Start date (inside the seeded store)</label><input type="date" name="startDate" value="${defaultStartDate()}" /></div>
+          <div class="field full"><label>Confounders</label><input name="confounders" value="travel, illness, late exercise, high stress" /></div>
+        </div>
+        <div class="modal-actions"><button class="btn secondary" type="button" data-close>Cancel</button><button class="btn" type="submit">Create experiment</button></div>
+        <p class="error" id="create-error"></p>
+      </form>`);
+    const form = $("#modal-box #create-experiment");
+    if (form) form.addEventListener("submit", createExperiment);
+  }
+
+  const cleanConfounder = (value) => {
+    const text = String(value || "")
+      .replaceAll("_", " ")
+      .replace(/^unusually\s+/i, "")
+      .replace(/\s+day$/i, "")
+      .trim()
+      .toLowerCase();
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+  };
+
+  const joinList = (items) => {
+    const list = items.filter(Boolean);
+    if (!list.length) return "";
+    if (list.length === 1) return list[0];
+    return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+  };
+
+  function experimentNarrative(detail) {
+    const result = detail.result || {};
+    const phases = detail.phasesDetail || {};
+    const base = phases.baseline || {};
+    const inter = phases.intervention || {};
+    const deltaOnset = result.deltaOnsetMin;
+    const deltaEnergy = result.deltaEnergy;
+    const adherence = result.adherenceRate;
+    const confounders = Array.from(
+      new Set(
+        [
+          ...(result.confounders || []),
+          ...(detail.confounders || []).map((item) => item.label || item.name),
+        ].filter(Boolean)
+      )
+    ).map(cleanConfounder).filter(Boolean);
+
+    const rows = [];
+
+    const baseInt =
+      base.meanOnset != null && inter.meanOnset != null
+        ? ` (from ${fmtNumber(base.meanOnset)} to ${fmtNumber(inter.meanOnset)} minutes after 10 PM)`
+        : "";
+    let sleepText;
+    if (deltaOnset == null) {
+      sleepText = `<b>Sleep:</b> Not enough complete days to compare sleep yet.`;
+    } else if (Math.abs(deltaOnset) < 1) {
+      sleepText = `<b>Sleep:</b> Sleep onset was about the same during the intervention${baseInt}.`;
+    } else {
+      sleepText = `<b>Sleep ${deltaOnset < 0 ? "improved" : "got later"}:</b> You fell asleep <b>${fmtNumber(
+        Math.abs(deltaOnset)
+      )} minutes ${deltaOnset < 0 ? "faster" : "later"}</b> during the intervention${baseInt}.`;
+    }
+    const ci =
+      result.ciLow == null || result.ciHigh == null
+        ? ""
+        : `95% CI ${fmtNumber(result.ciLow)} to ${fmtNumber(result.ciHigh)} min`;
+    rows.push(
+      `<li><span class="result-dot sleep"></span><div>${sleepText}${ci ? `<small>${esc(ci)}</small>` : ""}</div></li>`
+    );
+
+    let energyText;
+    if (deltaEnergy == null) {
+      energyText = `<b>Next-day energy:</b> Not enough data for a comparison.`;
+    } else if (Math.abs(deltaEnergy) < 0.05) {
+      energyText = `<b>Next-day energy:</b> About the same as baseline.`;
+    } else {
+      const means =
+        base.meanEnergy != null && inter.meanEnergy != null
+          ? ` (from ${fmtNumber(base.meanEnergy, 1)} to ${fmtNumber(inter.meanEnergy, 1)})`
+          : "";
+      energyText = `<b>Next-day energy:</b> ${deltaEnergy > 0 ? "Improved" : "Lowered"}${
+        Math.abs(deltaEnergy) < 1 ? " slightly" : ""
+      } by <b>${fmtNumber(Math.abs(deltaEnergy), 1)} points</b>${means}.`;
+    }
+    rows.push(`<li><span class="result-dot energy"></span><div>${energyText}</div></li>`);
+
+    const done = inter.adherence && inter.adherence.done;
+    const skipped = inter.adherence && inter.adherence.skipped;
+    const unknown = inter.adherence && inter.adherence.unknown;
+    const adherenceText =
+      adherence == null
+        ? `<b>Adherence:</b> No check-ins were logged for the intervention window.`
+        : `<b>Adherence:</b> You followed the intervention <b>${Math.round(adherence * 100)}%</b> of the time.`;
+    const adherenceDetail =
+      done != null ? `<small>done ${done}, skipped ${skipped || 0}, unknown ${unknown || 0}</small>` : "";
+    rows.push(
+      `<li><span class="result-dot adherence"></span><div>${adherenceText}${adherenceDetail}</div></li>`
+    );
+
+    const factorsText = confounders.length
+      ? `<b>Other factors:</b> ${esc(joinList(confounders))} may have influenced the results.`
+      : `<b>Other factors:</b> No confounders were flagged in this window.`;
+    rows.push(`<li><span class="result-dot factors"></span><div>${factorsText}</div></li>`);
+
+    let overall;
+    if (result.status === "inconclusive") {
+      overall =
+        "There is not enough clean data for a confident conclusion yet. Keep logging, or extend the intervention window.";
+    } else if (deltaOnset == null && deltaEnergy == null) {
+      overall = "Evaluate when the intervention window has enough complete days.";
+    } else {
+      const parts = [];
+      if (deltaOnset != null && deltaOnset < 0) parts.push("helped you fall asleep faster");
+      else if (deltaOnset != null && deltaOnset > 0) parts.push("did not help sleep timing");
+      if (deltaEnergy != null && deltaEnergy > 0.05) parts.push("with a small improvement in next-day energy");
+      else if (deltaEnergy != null && deltaEnergy < -0.05) parts.push("with lower next-day energy");
+      const conf = confounders.length ? " However, other factors may also have affected the results." : "";
+      overall = `The intervention appears to have ${parts.join(", ") || "produced a result stored in the graph"}.${conf}`;
+    }
+
+    return `<ul class="result-lines">${rows.join("")}</ul>
+      <div class="result-overall"><span>Overall</span><p>${esc(overall)}</p></div>`;
   }
 
   function renderExperimentDetail(detail) {
     const result = detail.result || {};
     const plan = detail.plan || {};
-    const confounders = (detail.confounders || [])
-      .map((confounder) => `<span class="badge red">${esc(confounder.label || confounder.name)} · ${esc(confounder.phase)}</span>`)
-      .join("");
-    const checkinOptions =
-      (detail.phasesDetail && detail.phasesDetail.intervention && detail.phasesDetail.intervention.days) ||
-      (detail.phasesDetail && detail.phasesDetail.baseline && detail.phasesDetail.baseline.days) ||
-      [];
-    const lastDay = checkinOptions.length ? checkinOptions[checkinOptions.length - 1].date : detail.endDate;
 
     return `
       <div class="card accent">
@@ -1203,43 +1307,41 @@
           <span class="badge">min n=${esc(plan.minN ?? "—")}</span>
           <span class="badge">primary ${esc(detail.primaryOutcome || "sleep_onset_min")}</span>
         </div>
-        ${confounders ? `<div class="row mt-8">${confounders}</div>` : ""}
         <div class="eyebrow mt-16">Phase comparison</div>
         <div id="phase-comparison"></div>
       </div>
 
-      <div class="card">
+      <div class="card result-card">
         <div class="row between">
           <div>
             <div class="eyebrow">Result</div>
-            <h3 style="font-size:19px">${esc(result.status || "not evaluated")}</h3>
+            <h3 style="font-size:19px">${esc(
+              result.status === "evaluated"
+                ? "Evaluated"
+                : result.status === "inconclusive"
+                  ? "Inconclusive"
+                  : "Not evaluated"
+            )}</h3>
           </div>
           ${result.status ? statusPill(result.status) : ""}
         </div>
-        <p class="note mt-8">${esc(result.summary || "Evaluate when the intervention window has enough complete days.")}</p>
+        ${
+          result.status
+            ? experimentNarrative(detail)
+            : `<p class="note mt-8">Evaluate when the intervention window has enough complete days.</p>`
+        }
+        <div class="result-adherence">
+          <div class="eyebrow">Adherence over time</div>
+          <div id="adherence"></div>
+        </div>
         <div class="row mt-12">
           <button class="btn small" id="evaluate" type="button">Evaluate now</button>
+          <button class="btn secondary small" id="daily-checkin" type="button">Daily check-in</button>
           <a class="btn secondary small" id="export-card" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Export card</a>
           <button class="btn secondary small" id="focus-experiment" type="button">Focus in graph</button>
         </div>
         <p class="error" id="evaluate-error"></p>
-      </div>
-
-      <div class="card">
-        <div class="cardhead"><div><h3>Adherence</h3><p>What actually happened</p></div></div>
-        <div id="adherence"></div>
-      </div>
-
-      <details class="card">
-        <summary class="eyebrow" style="cursor:pointer;margin:0">Daily check-in</summary>
-        <form id="checkin-form" class="form-grid mt-12">
-          <div><label>Date</label><input type="date" name="date" value="${esc(lastDay)}" /></div>
-          <div><label>Adherence</label><select name="status"><option value="done">Done</option><option value="skipped">Skipped</option><option value="unknown">Unknown</option></select></div>
-          <div class="full"><label>Note</label><input name="notes" placeholder="optional context" /></div>
-          <div class="full row end"><button class="btn secondary" type="submit">Save check-in</button></div>
-          <p class="error full" id="checkin-error"></p>
-        </form>
-      </details>`;
+      </div>`;
   }
 
   function bindExperimentDetail(detail) {
@@ -1275,27 +1377,9 @@
       focus.addEventListener("click", () => centerNode(detail.id));
     }
 
-    const form = $("#checkin-form");
-    if (form) {
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const data = new FormData(form);
-        try {
-          await api(`/api/experiments/${encodeURIComponent(detail.id)}/checkins`, {
-            method: "POST",
-            body: JSON.stringify({
-              date: data.get("date"),
-              status: data.get("status"),
-              adherence: data.get("status") === "done" ? true : data.get("status") === "skipped" ? false : null,
-              notes: data.get("notes") || "",
-            }),
-          });
-          toast("Check-in saved");
-          await loadData();
-        } catch (error) {
-          $("#checkin-error").textContent = error.message;
-        }
-      });
+    const daily = $("#daily-checkin");
+    if (daily) {
+      daily.addEventListener("click", () => openCheckinModal(detail.id));
     }
   }
 
@@ -1321,13 +1405,8 @@
   }
 
   function prefillExperiment(hypothesis) {
-    const details = $("#new-experiment");
-    if (details) details.open = true;
-    const form = $("#create-experiment");
-    if (!form) return;
-    if (hypothesis) form.hypothesis.value = hypothesis;
-    form.scrollIntoView({ behavior: "smooth", block: "center" });
-    form.hypothesis.focus();
+    showPage("experiments");
+    openNewExperimentModal(hypothesis || "");
   }
 
   async function createExperiment(event) {
@@ -1353,6 +1432,8 @@
         }),
       });
       state.selectedId = created.id;
+      closeModal();
+      toast("Experiment created");
       await loadData();
       showPage("experiments");
     } catch (err) {
@@ -1588,11 +1669,12 @@
     }
 
     if (!state.selectedId) {
+      const evaluated = experiments.find((exp) => exp.status === "evaluated" && exp.result);
       const withResult = experiments.find((exp) => exp.result);
       const active = experiments.find((exp) =>
         ["baseline_in_progress", "intervention_in_progress"].includes(exp.status)
       );
-      state.selectedId = (withResult || active || experiments[0] || {}).id || null;
+      state.selectedId = (evaluated || withResult || active || experiments[0] || {}).id || null;
     }
     if (state.selectedId) {
       try {
