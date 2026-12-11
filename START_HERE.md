@@ -26,7 +26,7 @@ whole 90-day graph. Rebuild it with `make graph3d`.
 1. The **Today** tab shows the demo person's sleep, habits, energy and data gaps.
 2. The **Evidence** tab shows the association: afternoon caffeine → later
    sleep onset → lower next-day energy, with the evidence window and `n`.
-3. The **Experiment Studio** tab shows the stored experiment result:
+3. The **Experiments** page shows the stored experiment result:
    **41 minutes earlier sleep onset** during the intervention, adherence 88%,
    with confounders flagged.
 
@@ -111,17 +111,17 @@ when the content is identical).
 
 ## 15 minutes
 
-1. Open **Experiment Studio**.
+1. Open **Experiments**.
 2. Create a new experiment with the form. The start date defaults inside the
    seeded store, so the phases have real days.
 3. Save a check-in.
 4. Press **Evaluate now**. If the data cannot support a conclusion, the card
    says `inconclusive` and explains why.
-5. The graph is always on screen. Click **Graph** in the rail to hide the
-   panel, then orbit, zoom and use **Top**. Click any node to open its
-   properties and relationships; search for a day, habit or experiment.
-6. Open **Relate console** to run the read-only Cypher presets against the same
-   `.rl` file and see the exact query, rows and timing.
+5. Open **Graph** for the full-screen 3D timeline. Orbit, zoom and use **Top**.
+   Click any node to open its properties and relationships; search for a day,
+   habit or experiment.
+6. Open **Relate** and use the console to run the read-only Cypher presets
+   against the same `.rl` file and see the exact query, rows and timing.
 
 Optional assistant surfaces:
 

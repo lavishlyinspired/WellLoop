@@ -2,69 +2,69 @@
   "use strict";
 
   const COLORS = {
-    Person: "#f8fafc",
-    Day: "#2dd4bf",
-    SleepSession: "#818cf8",
-    HabitEvent: "#f59e0b",
-    MoodEntry: "#f472b6",
-    ActivitySession: "#22d3ee",
-    CheckIn: "#4ade80",
-    Confounder: "#f87171",
-    CoverageWindow: "#64748b",
-    Experiment: "#f8fafc",
-    ExperimentPhase: "#94a3b8",
-    ExperimentResult: "#c084fc",
-    EvidenceWindow: "#5eead4",
-    Insight: "#fb7185",
-    Hypothesis: "#fbbf24",
-    AnalysisPlan: "#64748b",
+    Person: "#5c67ef",
+    Day: "#b7a3f0",
+    SleepSession: "#8fb6f5",
+    HabitEvent: "#f6a97e",
+    MoodEntry: "#f28bb8",
+    ActivitySession: "#67c9d6",
+    CheckIn: "#6fd3ad",
+    Confounder: "#ef8fa0",
+    CoverageWindow: "#b6aecc",
+    Experiment: "#6656c9",
+    ExperimentPhase: "#9a8fd6",
+    ExperimentResult: "#8a78ed",
+    EvidenceWindow: "#5cc4b0",
+    Insight: "#e2779f",
+    Hypothesis: "#e5b84a",
+    AnalysisPlan: "#a99fc9",
   };
 
   const NODE_SIZE = {
-    Person: 11,
-    Experiment: 8,
-    ExperimentPhase: 5,
-    AnalysisPlan: 3.6,
-    ExperimentResult: 7,
-    EvidenceWindow: 6,
-    Insight: 6,
-    Hypothesis: 5,
-    Day: 4.6,
-    SleepSession: 3.2,
-    MoodEntry: 3.2,
-    HabitEvent: 2.8,
-    ActivitySession: 3,
-    CheckIn: 2.4,
-    Confounder: 4.2,
-    CoverageWindow: 2,
+    Person: 30,
+    Experiment: 22,
+    ExperimentPhase: 14,
+    AnalysisPlan: 12,
+    ExperimentResult: 20,
+    EvidenceWindow: 16,
+    Insight: 18,
+    Hypothesis: 16,
+    Day: 12,
+    SleepSession: 9,
+    MoodEntry: 9,
+    HabitEvent: 7,
+    ActivitySession: 8,
+    CheckIn: 6,
+    Confounder: 14,
+    CoverageWindow: 5,
   };
 
   const LINK_STYLE = {
-    NEXT_DAY: { color: "#38bdf8", width: 1.05, opacity: 0.5, particles: 1 },
-    HAS_DAY: { color: "#1e293b", width: 0.25, opacity: 0.07, particles: 0 },
-    HAS_SLEEP: { color: "#818cf8", width: 0.8, opacity: 0.42, particles: 0 },
-    HAS_HABIT: { color: "#f59e0b", width: 0.8, opacity: 0.42, particles: 0 },
-    HAS_MOOD: { color: "#f472b6", width: 0.8, opacity: 0.42, particles: 0 },
-    HAS_ACTIVITY: { color: "#22d3ee", width: 0.7, opacity: 0.36, particles: 0 },
-    FOR_DAY: { color: "#4ade80", width: 0.5, opacity: 0.16, particles: 0 },
-    FOR_EXPERIMENT: { color: "#4ade80", width: 0.5, opacity: 0.16, particles: 0 },
-    OCCURS_ON: { color: "#f87171", width: 0.7, opacity: 0.32, particles: 0 },
-    AFFECTS: { color: "#f87171", width: 0.7, opacity: 0.32, particles: 0 },
-    COVERS: { color: "#64748b", width: 0.6, opacity: 0.26, particles: 0 },
-    CONTAINS: { color: "#2dd4bf", width: 0.6, opacity: 0.14, particles: 0 },
-    DERIVED_FROM: { color: "#c084fc", width: 1.2, opacity: 0.72, particles: 1 },
-    SUPPORTED_BY: { color: "#c084fc", width: 1.2, opacity: 0.72, particles: 1 },
-    GENERATED_FROM: { color: "#fbbf24", width: 0.9, opacity: 0.5, particles: 0 },
-    HAS_PHASE: { color: "#94a3b8", width: 1.0, opacity: 0.55, particles: 0 },
-    INCLUDES_DAY: { color: "#475569", width: 0.4, opacity: 0.14, particles: 0 },
-    HAS_RESULT: { color: "#c084fc", width: 1.0, opacity: 0.6, particles: 0 },
-    TESTS: { color: "#fbbf24", width: 1.0, opacity: 0.6, particles: 0 },
-    HAS_ANALYSIS_PLAN: { color: "#94a3b8", width: 0.6, opacity: 0.28, particles: 0 },
-    EVALUATES: { color: "#94a3b8", width: 0.7, opacity: 0.32, particles: 0 },
-    HAS_INSIGHT: { color: "#fb7185", width: 0.8, opacity: 0.38, particles: 0 },
-    HAS_EXPERIMENT: { color: "#f8fafc", width: 0.7, opacity: 0.28, particles: 0 },
-    HAS_HYPOTHESIS: { color: "#fbbf24", width: 0.7, opacity: 0.28, particles: 0 },
-    RELATES_TO: { color: "#5eead4", width: 1.0, opacity: 0.5, particles: 0 },
+    NEXT_DAY: { color: "#8fb6f5", width: 1.4, opacity: 0.55, particles: 1 },
+    HAS_DAY: { color: "#b7a4f0", width: 0.35, opacity: 0.1, particles: 0 },
+    HAS_SLEEP: { color: "#8fb6f5", width: 1.0, opacity: 0.45, particles: 0 },
+    HAS_HABIT: { color: "#f6a97e", width: 1.0, opacity: 0.45, particles: 0 },
+    HAS_MOOD: { color: "#f28bb8", width: 1.0, opacity: 0.45, particles: 0 },
+    HAS_ACTIVITY: { color: "#67c9d6", width: 0.9, opacity: 0.4, particles: 0 },
+    FOR_DAY: { color: "#6fd3ad", width: 0.6, opacity: 0.18, particles: 0 },
+    FOR_EXPERIMENT: { color: "#6fd3ad", width: 0.6, opacity: 0.18, particles: 0 },
+    OCCURS_ON: { color: "#ef8fa0", width: 0.9, opacity: 0.38, particles: 0 },
+    AFFECTS: { color: "#ef8fa0", width: 0.9, opacity: 0.38, particles: 0 },
+    COVERS: { color: "#b6aecc", width: 0.7, opacity: 0.3, particles: 0 },
+    CONTAINS: { color: "#a8e0cf", width: 0.7, opacity: 0.16, particles: 0 },
+    DERIVED_FROM: { color: "#8a78ed", width: 1.5, opacity: 0.75, particles: 1 },
+    SUPPORTED_BY: { color: "#8a78ed", width: 1.5, opacity: 0.75, particles: 1 },
+    GENERATED_FROM: { color: "#e5b84a", width: 1.1, opacity: 0.55, particles: 0 },
+    HAS_PHASE: { color: "#9a8fd6", width: 1.2, opacity: 0.6, particles: 0 },
+    INCLUDES_DAY: { color: "#c9bfe4", width: 0.5, opacity: 0.16, particles: 0 },
+    HAS_RESULT: { color: "#8a78ed", width: 1.2, opacity: 0.62, particles: 0 },
+    TESTS: { color: "#e5b84a", width: 1.2, opacity: 0.62, particles: 0 },
+    HAS_ANALYSIS_PLAN: { color: "#9a8fd6", width: 0.7, opacity: 0.32, particles: 0 },
+    EVALUATES: { color: "#9a8fd6", width: 0.8, opacity: 0.36, particles: 0 },
+    HAS_INSIGHT: { color: "#e2779f", width: 0.9, opacity: 0.42, particles: 0 },
+    HAS_EXPERIMENT: { color: "#6656c9", width: 0.8, opacity: 0.3, particles: 0 },
+    HAS_HYPOTHESIS: { color: "#e5b84a", width: 0.8, opacity: 0.3, particles: 0 },
+    RELATES_TO: { color: "#5cc4b0", width: 1.2, opacity: 0.55, particles: 0 },
   };
 
   const LINK_DISTANCE = {
@@ -154,100 +154,111 @@
   ]);
 
   const STYLE = `
-  .wl3d-root { position:absolute; inset:0; overflow:hidden; background:
-    radial-gradient(1200px 700px at 18% 8%, rgba(45,212,191,.10), transparent 55%),
-    radial-gradient(900px 600px at 88% 18%, rgba(192,132,252,.10), transparent 60%),
-    radial-gradient(700px 500px at 55% 110%, rgba(56,189,248,.08), transparent 60%),
-    #060b14; color:#e2e8f0;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wl3d-root { position:absolute; inset:0; overflow:hidden;
+    background:
+      radial-gradient(1100px 680px at 16% 6%, rgba(138,120,237,.10), transparent 58%),
+      radial-gradient(900px 600px at 90% 16%, rgba(124,201,184,.10), transparent 60%),
+      radial-gradient(760px 520px at 52% 112%, rgba(243,180,208,.12), transparent 60%);
+    color:#302d3a;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   .wl3d-root::before { content:""; position:absolute; inset:0; pointer-events:none;
-    background-image: radial-gradient(rgba(148,163,184,.16) 1px, transparent 1px);
-    background-size: 34px 34px; opacity:.28;
-    mask-image: radial-gradient(circle at 55% 45%, black, transparent 78%); }
-  .wl3d-root::after { content:""; position:absolute; inset:0; pointer-events:none;
-    background: radial-gradient(ellipse at center, transparent 45%, rgba(2,6,12,.55) 100%); }
+    background-image: radial-gradient(rgba(138,120,237,.16) 1px, transparent 1px);
+    background-size: 36px 36px; opacity:.35;
+    mask-image: radial-gradient(circle at 55% 45%, black, transparent 82%); }
   .wl3d-canvas { position:absolute; inset:0; }
   .wl3d-canvas canvas { display:block; }
   .wl3d-toolbar, .wl3d-filters, .wl3d-legend, .wl3d-stats, .wl3d-hint, .wl3d-inspector {
     position:absolute; z-index:5; }
-  .wl3d-toolbar { top:14px; left:14px; display:flex; gap:6px; align-items:center;
-    padding:6px; border-radius:10px; background:rgba(9,16,28,.78);
-    border:1px solid rgba(148,163,184,.16); backdrop-filter: blur(10px);
-    box-shadow: 0 10px 30px rgba(0,0,0,.28); }
-  .wl3d-toolbar button { appearance:none; border:0; background:transparent; color:#94a3b8;
-    font:600 11px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing:.02em;
-    padding:7px 9px; border-radius:7px; cursor:pointer; transition: all .16s ease; }
-  .wl3d-toolbar button:hover { color:#e2e8f0; background:rgba(148,163,184,.12); }
-  .wl3d-toolbar button.active { color:#04201c; background:#2dd4bf; }
-  .wl3d-seg { display:flex; gap:2px; padding:2px; border-radius:8px;
-    background:rgba(2,6,12,.55); border:1px solid rgba(148,163,184,.12); }
-  .wl3d-toolbar .sep { width:1px; height:18px; background:rgba(148,163,184,.18); margin:0 2px; }
-  .wl3d-filters { top:62px; left:14px; display:flex; flex-wrap:wrap; gap:5px; max-width:min(560px, calc(100% - 28px)); }
-  .wl3d-chip { appearance:none; cursor:pointer; border:1px solid rgba(148,163,184,.18);
-    background:rgba(9,16,28,.72); color:#94a3b8; font:600 10.5px/1 ui-sans-serif, system-ui, sans-serif;
-    padding:6px 9px; border-radius:999px; backdrop-filter: blur(8px); transition: all .16s ease; }
-  .wl3d-chip:hover { color:#e2e8f0; border-color:rgba(148,163,184,.35); }
-  .wl3d-chip.on { color:#d1fae5; border-color:rgba(45,212,191,.45); background:rgba(20,184,166,.14); }
-  .wl3d-chip.off { opacity:.45; }
-  .wl3d-stats { top:16px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px;
-    padding:7px 12px; border-radius:999px; background:rgba(9,16,28,.7);
-    border:1px solid rgba(148,163,184,.16); backdrop-filter: blur(10px);
-    font:600 10.5px/1 ui-sans-serif, system-ui, sans-serif; color:#94a3b8; letter-spacing:.03em; white-space:nowrap; }
-  .wl3d-stats b { color:#e2e8f0; font-weight:700; }
-  .wl3d-stats em { font-style:normal; color:#2dd4bf; text-transform:uppercase; letter-spacing:.08em; font-size:9.5px; }
-  .wl3d-stats .wl3d-source { color:#64748b; font-weight:500; }
-  .wl3d-legend { left:14px; bottom:14px; display:flex; flex-wrap:wrap; gap:5px 10px; max-width:min(620px, calc(100% - 28px));
-    padding:9px 11px; border-radius:10px; background:rgba(9,16,28,.72);
-    border:1px solid rgba(148,163,184,.14); backdrop-filter: blur(10px); font-size:10.5px; color:#cbd5e1; }
-  .wl3d-legend span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
-  .wl3d-legend i { width:8px; height:8px; border-radius:50%; display:inline-block; box-shadow:0 0 8px currentColor; }
-  .wl3d-hint { left:50%; bottom:16px; transform:translateX(-50%); font-size:10.5px; color:#64748b;
-    letter-spacing:.02em; background:rgba(9,16,28,.55); padding:6px 10px; border-radius:999px;
-    border:1px solid rgba(148,163,184,.1); backdrop-filter: blur(6px); white-space:nowrap; }
+  .wl3d-toolbar { top:16px; left:16px; display:flex; gap:6px; align-items:center;
+    padding:7px; border-radius:14px;
+    background:rgba(255,253,253,.9); border:1px solid #ece6f1;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 34px rgba(68,54,100,.10); }
+  .wl3d-toolbar button { appearance:none; border:0; background:transparent; color:#6a6478;
+    font:600 12.5px/1 Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing:.01em;
+    padding:9px 11px; border-radius:9px; cursor:pointer; transition: all .16s ease; }
+  .wl3d-toolbar button:hover { color:#302d3a; background:#f2edfa; }
+  .wl3d-toolbar button.active { color:#fff; background:linear-gradient(120deg,#7668dc,#5d69ee);
+    box-shadow: 0 6px 16px rgba(102,86,201,.32); }
+  .wl3d-toolbar .sep { width:1px; height:20px; background:#ece6f1; margin:0 3px; }
+  .wl3d-filters { top:70px; left:16px; display:flex; flex-wrap:wrap; gap:7px;
+    max-width:min(560px, calc(100% - 32px)); }
+  .wl3d-chip { appearance:none; cursor:pointer; border:1px solid #e7e0f0;
+    background:rgba(255,253,253,.86); color:#7a748a;
+    font:600 12px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+    padding:8px 12px; border-radius:999px; backdrop-filter: blur(10px);
+    transition: all .16s ease; box-shadow: 0 4px 14px rgba(68,54,100,.05); }
+  .wl3d-chip:hover { color:#302d3a; border-color:#d8ccf0; }
+  .wl3d-chip.on { color:#5a4bb0; border-color:#cfc0f2; background:#eee8ff; }
+  .wl3d-chip.off { opacity:.42; }
+  .wl3d-stats { top:18px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:9px;
+    padding:9px 15px; border-radius:999px; background:rgba(255,253,253,.86);
+    border:1px solid #ece6f1; backdrop-filter: blur(14px);
+    box-shadow: 0 10px 26px rgba(68,54,100,.08);
+    font:600 12px/1 Inter, ui-sans-serif, system-ui, sans-serif; color:#898493;
+    letter-spacing:.02em; white-space:nowrap; }
+  .wl3d-stats b { color:#302d3a; font-weight:700; }
+  .wl3d-stats em { font-style:normal; color:#6859b5; text-transform:uppercase; letter-spacing:.09em; font-size:11px; }
+  .wl3d-stats .wl3d-source { color:#a49db1; font-weight:500; }
+  .wl3d-legend { left:16px; bottom:16px; display:flex; flex-wrap:wrap; gap:8px 14px;
+    max-width:min(640px, calc(100% - 32px));
+    padding:12px 14px; border-radius:14px; background:rgba(255,253,253,.86);
+    border:1px solid #ece6f1; backdrop-filter: blur(14px);
+    box-shadow: 0 10px 26px rgba(68,54,100,.07);
+    font-size:12px; color:#5f596e; }
+  .wl3d-legend span { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+  .wl3d-legend i { width:11px; height:11px; border-radius:50%; display:inline-block;
+    box-shadow: 0 2px 7px currentColor; }
+  .wl3d-hint { left:50%; bottom:18px; transform:translateX(-50%); font-size:12px; color:#8a8398;
+    letter-spacing:.01em; background:rgba(255,253,253,.82); padding:8px 14px; border-radius:999px;
+    border:1px solid #ece6f1; backdrop-filter: blur(10px);
+    box-shadow: 0 8px 20px rgba(68,54,100,.06); white-space:nowrap; }
   .wl3d-label { position:absolute; left:0; top:0; z-index:3; pointer-events:none;
-    padding:2px 6px; border-radius:5px; background:rgba(6,11,20,.72);
-    border:1px solid rgba(148,163,184,.18); color:#cbd5e1;
-    font:600 9.5px/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing:.03em;
+    padding:4px 9px; border-radius:8px; background:rgba(255,253,253,.94);
+    border:1px solid #e7e0f0; color:#4a4458;
+    font:600 12.5px/1.2 Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing:.01em;
     white-space:nowrap; transform:translate(-50%,-160%); transition:opacity .2s ease;
-    backdrop-filter: blur(4px); }
-  .wl3d-label.meta { color:#e2e8f0; border-color:rgba(45,212,191,.35); background:rgba(6,20,24,.8); }
+    backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(68,54,100,.10); }
+  .wl3d-label.meta { color:#4a3f86; border-color:#cdbdf2; background:rgba(240,235,255,.96);
+    box-shadow: 0 5px 16px rgba(102,86,201,.18); }
   .wl3d-label.dim { opacity:.16; }
-  .wl3d-inspector { left:14px; top:116px; width:330px; max-height:calc(100% - 230px); overflow:auto;
-    padding:16px; border-radius:14px; background:rgba(9,16,28,.92);
-    border:1px solid rgba(148,163,184,.2); backdrop-filter: blur(16px);
-    box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .wl3d-inspector { left:16px; top:128px; width:340px; max-height:calc(100% - 250px); overflow:auto;
+    padding:18px; border-radius:18px; background:rgba(255,253,253,.96);
+    border:1px solid #ece6f1; backdrop-filter: blur(18px);
+    box-shadow: 0 22px 60px rgba(68,54,100,.16); }
   .wl3d-inspector[hidden] { display:none; }
-  .wl3d-inspector h3 { margin:2px 0 3px; font-size:17px; line-height:1.25; color:#f8fafc; letter-spacing:-.01em; }
-  .wl3d-inspector code { display:inline-block; font-size:10.5px; color:#5eead4; background:rgba(45,212,191,.08);
-    border:1px solid rgba(45,212,191,.18); padding:2px 5px; border-radius:5px; word-break:break-all; }
-  .wl3d-eyebrow { font-size:9.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#64748b; }
-  .wl3d-close { position:absolute; top:10px; right:10px; appearance:none; border:1px solid rgba(148,163,184,.2);
-    background:rgba(2,6,12,.5); color:#94a3b8; width:24px; height:24px; border-radius:7px;
-    cursor:pointer; font-size:15px; line-height:1; }
-  .wl3d-close:hover { color:#f8fafc; }
-  .wl3d-props { display:grid; grid-template-columns:1fr; gap:5px; margin:12px 0 4px; }
-  .wl3d-prop { display:grid; grid-template-columns:96px 1fr; gap:8px; font-size:11px; line-height:1.35; }
-  .wl3d-prop dt { color:#64748b; }
-  .wl3d-prop dd { margin:0; color:#cbd5e1; word-break:break-word; }
-  .wl3d-section-title { margin:14px 0 6px; font-size:9.5px; font-weight:700; letter-spacing:.14em;
-    text-transform:uppercase; color:#64748b; }
-  .wl3d-rels { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+  .wl3d-inspector h3 { margin:3px 0 5px; font:500 20px/1.2 Georgia, "Times New Roman", serif; color:#302d3a; letter-spacing:-.01em; }
+  .wl3d-inspector code { display:inline-block; font-size:11.5px; color:#5a4bb0; background:#eee8ff;
+    border:1px solid #dcd0f7; padding:3px 7px; border-radius:6px; word-break:break-all; }
+  .wl3d-eyebrow { font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:#8274c5; }
+  .wl3d-close { position:absolute; top:12px; right:12px; appearance:none; border:1px solid #e7e0f0;
+    background:#f6f2fb; color:#8a8398; width:28px; height:28px; border-radius:9px;
+    cursor:pointer; font-size:17px; line-height:1; }
+  .wl3d-close:hover { color:#302d3a; background:#ece6f1; }
+  .wl3d-props { display:grid; grid-template-columns:1fr; gap:7px; margin:14px 0 4px; }
+  .wl3d-prop { display:grid; grid-template-columns:104px 1fr; gap:10px; font-size:12.5px; line-height:1.4; }
+  .wl3d-prop dt { color:#9a93a8; }
+  .wl3d-prop dd { margin:0; color:#453f52; word-break:break-word; }
+  .wl3d-section-title { margin:16px 0 8px; font-size:10px; font-weight:800; letter-spacing:.16em;
+    text-transform:uppercase; color:#8274c5; }
+  .wl3d-rels { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
   .wl3d-rels button { appearance:none; width:100%; text-align:left; cursor:pointer;
-    border:1px solid rgba(148,163,184,.12); background:rgba(148,163,184,.05);
-    color:#cbd5e1; border-radius:7px; padding:6px 8px; font:500 10.5px/1.35 ui-sans-serif, system-ui, sans-serif; }
-  .wl3d-rels button:hover { border-color:rgba(45,212,191,.35); background:rgba(45,212,191,.08); }
-  .wl3d-rels .dir { color:#64748b; margin-right:4px; }
-  .wl3d-rels .type { color:#5eead4; font-weight:700; }
-  .wl3d-rels .who { color:#94a3b8; }
-  .wl3d-focus { margin-top:12px; width:100%; appearance:none; cursor:pointer;
-    border:1px solid rgba(45,212,191,.4); background:rgba(45,212,191,.12); color:#5eead4;
-    border-radius:8px; padding:7px 9px; font:700 11px/1 ui-sans-serif, system-ui, sans-serif; }
-  .wl3d-focus:hover { background:rgba(45,212,191,.2); }
+    border:1px solid #ece6f1; background:#faf8fe;
+    color:#5f596e; border-radius:9px; padding:8px 10px; font:500 12px/1.4 Inter, ui-sans-serif, system-ui, sans-serif; }
+  .wl3d-rels button:hover { border-color:#cfc0f2; background:#f1ecfd; color:#453f52; }
+  .wl3d-rels .dir { color:#a49db1; margin-right:5px; }
+  .wl3d-rels .type { color:#6859b5; font-weight:700; }
+  .wl3d-rels .who { color:#8a8398; }
+  .wl3d-focus { margin-top:14px; width:100%; appearance:none; cursor:pointer;
+    border:1px solid #cfc0f2; background:linear-gradient(120deg,#7668dc,#5d69ee); color:#fff;
+    border-radius:10px; padding:10px; font:700 12.5px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+    box-shadow: 0 8px 20px rgba(102,86,201,.28); }
+  .wl3d-focus:hover { filter:brightness(1.05); }
   @media (max-width: 820px) {
-    .wl3d-filters { max-width:calc(100% - 28px); }
-    .wl3d-inspector { left:14px; right:14px; width:auto; top:auto; bottom:64px; max-height:48%; }
+    .wl3d-filters { max-width:calc(100% - 32px); }
+    .wl3d-inspector { left:16px; right:16px; width:auto; top:auto; bottom:78px; max-height:46%; }
     .wl3d-legend, .wl3d-stats { display:none; }
-    .wl3d-hint { bottom:14px; }
+    .wl3d-hint { display:none; }
   }
   `;
 
@@ -294,44 +305,44 @@
     const props = node.props || {};
     const label = node.label;
     const hasDay = Number.isInteger(node.dayIndex);
-    const x = hasDay ? (node.dayIndex - context.center) * 14 : 0;
+    const x = hasDay ? (node.dayIndex - context.center) * 20 : 0;
     const phase = node.phase || props.phase;
     const z = phaseZ(phase);
 
     if (META_LABELS.has(label)) {
-      const baseY = 650;
-      const baseZ = -260;
-      if (label === "Person") return { x: -430, y: 760, z: baseZ };
-      if (label === "Experiment") return { x: -310, y: baseY, z: baseZ };
-      if (label === "AnalysisPlan") return { x: -395, y: baseY, z: baseZ - 70 };
+      const baseY = 540;
+      const baseZ = -300;
+      if (label === "Person") return { x: -520, y: 650, z: baseZ };
+      if (label === "Experiment") return { x: -360, y: baseY, z: baseZ };
+      if (label === "AnalysisPlan") return { x: -470, y: baseY, z: baseZ - 90 };
       if (label === "ExperimentPhase") {
         const isIntervention = props.type === "intervention";
         return {
-          x: -205,
-          y: isIntervention ? 740 : 560,
-          z: baseZ + (isIntervention ? 90 : -90),
+          x: -235,
+          y: isIntervention ? 640 : 450,
+          z: baseZ + (isIntervention ? 110 : -110),
         };
       }
-      if (label === "ExperimentResult") return { x: -70, y: baseY, z: baseZ };
-      if (label === "EvidenceWindow") return { x: 70, y: baseY + 50, z: baseZ };
-      if (label === "Insight") return { x: 200, y: baseY, z: baseZ };
-      if (label === "Hypothesis") return { x: 330, y: baseY, z: baseZ };
+      if (label === "ExperimentResult") return { x: -80, y: baseY, z: baseZ };
+      if (label === "EvidenceWindow") return { x: 90, y: baseY + 60, z: baseZ };
+      if (label === "Insight") return { x: 245, y: baseY, z: baseZ };
+      if (label === "Hypothesis") return { x: 390, y: baseY, z: baseZ };
     }
 
     if (label === "Day") return { x, y: 0, z };
     if (label === "SleepSession") {
-      return { x, y: clamp((Number(props.onsetMin) - 80) * 2.0, -240, 240), z: z + 40 };
+      return { x, y: clamp((Number(props.onsetMin) - 80) * 2.0, -260, 260), z: z + 50 };
     }
     if (label === "MoodEntry") {
-      return { x, y: (Number(props.energy) - 5) * 42, z: z + 40 };
+      return { x, y: (Number(props.energy) - 5) * 46, z: z + 50 };
     }
     if (label === "HabitEvent") {
-      return { x, y: props.type === "afternoon_caffeine" ? 200 : 150, z: z + 60 };
+      return { x, y: props.type === "afternoon_caffeine" ? 230 : 180, z: z + 70 };
     }
-    if (label === "CheckIn") return { x, y: -150, z: z + 60 };
-    if (label === "Confounder") return { x, y: 265, z: z + 80 };
-    if (label === "CoverageWindow") return { x, y: -255, z: z + 30 };
-    if (label === "ActivitySession") return { x, y: 160, z: z + 50 };
+    if (label === "CheckIn") return { x, y: -150, z: z + 70 };
+    if (label === "Confounder") return { x, y: 290, z: z + 95 };
+    if (label === "CoverageWindow") return { x, y: -230, z: z + 35 };
+    if (label === "ActivitySession") return { x, y: 180, z: z + 60 };
     return { x, y: 0, z };
   }
 
@@ -382,11 +393,11 @@
       props.status ? ["status", props.status] : null,
       props.sampleSize != null ? ["n", props.sampleSize] : null,
     ].filter(Boolean);
-    return `<div style="max-width:280px;font:11px/1.5 ui-sans-serif,system-ui,sans-serif">
+    return `<div style="max-width:280px;font:12px/1.55 Inter,ui-sans-serif,system-ui,sans-serif">
       ${rows
         .map(
           ([key, value]) =>
-            `<div><span style="color:#64748b">${esc(key)}</span> <b style="color:#e2e8f0">${esc(value)}</b></div>`
+            `<div><span style="color:#9a93a8">${esc(key)}</span> <b style="color:#302d3a">${esc(value)}</b></div>`
         )
         .join("")}
     </div>`;
@@ -509,23 +520,23 @@
 
     function nodeColor(node) {
       const selected = state.selectedId;
-      const base = COLORS[node.label] || "#94a3b8";
+      const base = COLORS[node.label] || "#b6aecc";
       if (!selected) return base;
-      if (node.__id === selected) return "#ffffff";
+      if (node.__id === selected) return "#5c67ef";
       if (neighborsOf(selected).has(node.__id)) return base;
-      return "#334155";
+      return "#ddd7e8";
     }
 
     function linkColor(link) {
-      const style = LINK_STYLE[link.type] || { color: "#475569" };
+      const style = LINK_STYLE[link.type] || { color: "#c9bfe4" };
       const selected = state.selectedId;
       if (!selected) return style.color;
       const source = typeof link.source === "object" ? String(link.source.id) : String(link.source);
       const target = typeof link.target === "object" ? String(link.target.id) : String(link.target);
-      if (source === selected || target === selected) return "#5eead4";
+      if (source === selected || target === selected) return "#7b6cdb";
       const near = neighborsOf(selected);
       if (near.has(source) && near.has(target)) return style.color;
-      return "#1b2638";
+      return "#e8e3f0";
     }
 
     function linkOpacity(link) {
@@ -612,10 +623,10 @@
       graph = ForceGraph3D({ controlType: "orbit" })(canvasHost)
         .backgroundColor("rgba(0,0,0,0)")
         .showNavInfo(false)
-        .nodeRelSize(5)
-        .nodeOpacity(0.92)
-        .nodeResolution(10)
-        .nodeVal((node) => NODE_SIZE[node.label] || 2.5)
+        .nodeRelSize(11)
+        .nodeOpacity(0.96)
+        .nodeResolution(12)
+        .nodeVal((node) => NODE_SIZE[node.label] || 5)
         .nodeColor(nodeColor)
         .nodeLabel(tooltip)
         .linkColor(linkColor)
@@ -623,7 +634,7 @@
         .linkOpacity(linkOpacity)
         .linkCurvature((link) => (link.type === "NEXT_DAY" ? 0 : 0.07))
         .linkDirectionalParticles((link) => (LINK_STYLE[link.type]?.particles || 0))
-        .linkDirectionalParticleWidth(1.15)
+        .linkDirectionalParticleWidth(1.6)
         .linkDirectionalParticleSpeed(0.0035)
         .onNodeClick((node) => selectNode(node.__id))
         .onNodeHover((node) => {
@@ -637,10 +648,10 @@
 
       graph.cameraPosition({
         x: 0,
-        y: 190,
-        z: Math.max(760, context.span * 11),
+        y: 260,
+        z: Math.max(900, context.span * 17),
       });
-      setTimeout(() => graph && graph.zoomToFit(700, 80), 80);
+      setTimeout(() => graph && graph.zoomToFit(700, 90), 80);
 
       applyVisibility();
       buildLabels(decorated);
@@ -659,8 +670,8 @@
           return {
             node,
             label,
-            w: label.offsetWidth || 64,
-            h: label.offsetHeight || 16,
+            w: label.offsetWidth || 80,
+            h: label.offsetHeight || 22,
           };
         })
         .sort((a, b) => nodePriority(a.node) - nodePriority(b.node));
@@ -695,7 +706,7 @@
           return;
         }
         const box = { x: point.x - w / 2, y: point.y - h * 1.7, w, h };
-        if (placed.some((other) => overlaps(box, other, 5))) {
+        if (placed.some((other) => overlaps(box, other, 8))) {
           label.style.opacity = "0";
           return;
         }
@@ -786,7 +797,7 @@
         z: Number(node.z) || 0,
       };
       graph.cameraPosition(
-        { x: position.x + 160, y: position.y + 120, z: position.z + 520 },
+        { x: position.x + 180, y: position.y + 140, z: position.z + 620 },
         position,
         900
       );
@@ -797,12 +808,12 @@
     }
 
     toolbar.querySelector('[data-action="reset"]').addEventListener("click", () => {
-      if (graph) graph.zoomToFit(800, 70);
+      if (graph) graph.zoomToFit(800, 80);
     });
 
     toolbar.querySelector('[data-action="top"]').addEventListener("click", () => {
       if (!graph) return;
-      graph.cameraPosition({ x: 0, y: 1150, z: 0 }, { x: 0, y: 0, z: 0 }, 900);
+      graph.cameraPosition({ x: 0, y: 1700, z: 0 }, { x: 0, y: 0, z: 0 }, 900);
     });
 
     function zoomBy(factor) {
@@ -854,7 +865,7 @@
       updateLabels();
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        if (graph && state.layout === "timeline") graph.zoomToFit(600, 70);
+        if (graph && state.layout === "timeline") graph.zoomToFit(600, 80);
       }, 240);
     });
     resizeObserver.observe(root);
@@ -889,7 +900,7 @@
         selectNode(id == null ? null : String(id));
       },
       fit() {
-        if (graph) graph.zoomToFit(800, 70);
+        if (graph) graph.zoomToFit(800, 80);
       },
       graph: () => graph,
     };

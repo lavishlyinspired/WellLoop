@@ -424,10 +424,11 @@ different queries, different visual metaphor and a different demo story.
 
 # 5. Product Experience and UI
 
-The initial product has four primary screens. For the hackathon cut, collapse
-screens 1--3 into one page with three tabs (Today, Evidence, Experiment) and
-keep Experiment Studio as the fourth view. The full four-screen experience is
-the post-hackathon target.
+The shipped product is a calm, pastel dashboard with five pages: **Today**,
+**Evidence**, **Experiments**, **Graph** and **Relate**. The first three and
+Relate are consumer-facing surfaces; **Graph** is a dedicated, full-bleed page
+where the knowledge graph gets the entire canvas. Mobile gets the same five
+surfaces through a floating bottom bar.
 
 ## 5.1 Screen 1 --- My Wellness Today
 
@@ -568,12 +569,13 @@ sample size, missing days and uncertainty.
 
 This is an illustrative experiment, not medical advice.
 
-## 5.5 The graph is the product -- a full-screen time landscape
+## 5.5 The graph is the product -- a dedicated time landscape
 
-The graph is not a tab. It is the application shell: always mounted, full
-screen, with Today, Evidence, Experiments and Schema as side panels over it.
-The rail switches panels without unmounting the graph, and hiding the panel
-gives the graph the full window.
+The dashboard is the friendly face; the graph is the intelligence underneath.
+Rather than squeezing the graph into a side panel, it gets its own full-screen
+**Graph** page: the dashboard cards stay readable, and a judge can switch to a
+view where Relate fills the whole window. Every card that mentions a pattern
+links into the graph.
 
 Recommended metaphor: **time as a spatial axis.**
 
@@ -617,7 +619,7 @@ risk-hub layout would communicate the wrong product.
 -   Add a **read-only Cypher console**: a whitelist of real queries with the
     exact Cypher, rows and timing. This is the clearest way to show judges that
     Relate is the database, not a cache.
--   Provide a **2D evidence timeline** in the Evidence panel for performance and
+-   Provide a **2D evidence timeline** on the Evidence page for performance and
     accessibility. Keep the graph seeded and deterministic.
 
 A browser/WASM "try it" page is a stretch goal: load the sample store and run
@@ -711,9 +713,9 @@ through MCP.
     small-sample guardrails.
 -   **MCP:** `relate serve --mcp --read-only` plus a few WellLoop domain
     tools for explanation and approved experiment creation.
--   **Graph visualisation:** a persistent full-screen 3D timeline with Today,
-    Evidence, Experiments and Schema as side panels, plus a 2D evidence timeline
-    fallback and a read-only Cypher console.
+-   **Graph visualisation:** a calm dashboard (Today, Evidence, Experiments,
+    Relate) plus a dedicated full-screen 3D graph page, with a 2D evidence
+    timeline fallback and a read-only Cypher console.
 -   **Post-hackathon:** React Native + HealthKit/Health Connect adapters,
     local pairing and an encrypted vault.
 
@@ -1540,7 +1542,8 @@ Demonstrate one complete loop, end to end, on a seeded synthetic graph:
 -   Adherence check-ins and confounder flags.
 -   Deterministic evaluation with an `inconclusive` state.
 -   Evidence-path explainability in the UI.
--   Full-screen 3D timeline; 2D evidence timeline fallback.
+-   Calm dashboard (Today, Evidence, Experiments, Relate) with a dedicated
+    full-screen 3D graph page; 2D evidence timeline fallback.
 -   `START_HERE.md`, README, sample store, one-command demo, 90-second video.
 -   GitHub topics `relate` and `relate-neo4j-hackathon`.
 
@@ -1771,7 +1774,7 @@ The current recommended decisions are:
 | Mobile | Post-hackathon; native adapters later |
 | Analytics | Deterministic Python with small-sample guardrails |
 | AI | Read-only MCP plus a few domain tools; explanation only |
-| Graph visualisation | Full-screen 3D timeline graph + 2D evidence timeline + read-only Cypher console |
+| Graph visualisation | Dedicated full-screen 3D graph page + calm dashboard + 2D evidence timeline + read-only Cypher console |
 | Initial data | Seeded synthetic history; manual check-ins later |
 | Wearable integration | Post-hackathon |
 | Privacy approach | Local-only, synthetic demo, no encryption claims |
@@ -1838,8 +1841,8 @@ Prioritise in this order:
 4.  Deterministic Python analytics with small-sample guardrails.
 5.  A judge-facing `START_HERE.md`, a committed sample store and a 90-second
     video.
-6.  A full-screen 3D timeline that makes temporal alignment visible, with a node
-    inspector and a read-only Cypher console.
+6.  A dedicated 3D graph page that makes temporal alignment visible, plus a
+    node inspector and a read-only Cypher console.
 7.  AI as an explanation layer over validated tools, not an authority.
 8.  Mobile, wearables and encryption only after the loop is proven.
 

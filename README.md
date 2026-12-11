@@ -59,11 +59,11 @@ change, and stores the result and its evidence path in the graph.
 |---|---|
 | ![Today tab: sleep, habits, energy and data gaps](docs/images/today.png) | ![Evidence tab: association, window, sample size, confounders](docs/images/evidence.png) |
 
-| Experiment studio | Relate console |
+| Experiments page | Relate console |
 |---|---|
-| ![Experiment studio: phases, adherence, result, confounders](docs/images/experiment.png) | ![Read-only Cypher presets with live results and timing](docs/images/console.png) |
+| ![Experiments page: phases, adherence, result, confounders](docs/images/experiment.png) | ![Read-only Cypher presets with live results and timing](docs/images/console.png) |
 
-| Full-screen graph (orbit/zoom) | Zero-install static export |
+| Dedicated graph page (orbit/zoom) | Zero-install static export |
 |---|---|
 | ![3D timeline graph: date, outcome and experiment cluster](docs/images/graph-orbit.png) | ![Static 3D export with no server](docs/images/static-3d.png) |
 
@@ -168,9 +168,9 @@ No API key is required. The demo works without any model.
 ### Demo video
 
 `make video` records a captioned walkthrough to `artifacts/wellloop-demo.mp4`.
-It starts a throwaway server on a temporary copy of the store, drives the panels
-and the full-screen graph, and needs `.[video]` plus `ffmpeg`. The shot list is
-[`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
+It starts a throwaway server on a temporary copy of the store, drives the pages
+and the dedicated graph view, and needs `.[video]` plus `ffmpeg`. The shot list
+is [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
 ## The loop
 
@@ -190,11 +190,11 @@ the language model, if used, only explains results.
 
 ## The graph is the product
 
-The app is a full-screen graph, not a dashboard with a graph tab. The graph is
-always mounted behind the side panels; the rail switches today, evidence,
-experiments and schema without unmounting it.
+The app is a calm wellness dashboard whose intelligence is a graph. The graph
+is not buried in a corner: it has its own full-screen page (Graph in the nav),
+and every card that mentions a pattern links straight into it.
 
-The default view uses time as a spatial axis:
+The Graph page uses time as a spatial axis:
 
 - **x** — calendar date, all 90 days, with week labels.
 - **y** — the outcome (sleep onset or energy), habits above, check-ins below.
@@ -212,13 +212,13 @@ console runs whitelisted read-only Cypher presets against the same store and
 shows the exact query, the rows and the timing.
 
 It is generated from the same `/api/graph` query and the same `.rl` store, so
-it cannot drift from the data. The 2D evidence timeline on the Evidence panel is
+it cannot drift from the data. The 2D evidence timeline on the Evidence page is
 the fallback, and `docs/demo/wellloop-3d.html` is the zero-install snapshot.
 
 ## Architecture
 
 ```text
-Web UI (vanilla JS, 2D SVG + full-screen 3D graph + Relate console)
+Web UI (vanilla JS: calm dashboard + dedicated 3D graph page + Relate console)
         │ HTTP
         ▼
 FastAPI (single process owns the store)

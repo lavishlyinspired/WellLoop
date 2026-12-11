@@ -15,8 +15,7 @@
     queries: [],
     selectedId: null,
     detail: null,
-    panel: "today",
-    lastPanel: "today",
+    page: "today",
     graphView: null,
     searchIndex: [],
     searchHits: [],
@@ -36,9 +35,16 @@
 
   const fmtDate = (iso) => {
     if (!iso) return "—";
-    const d = new Date(iso + "T00:00:00");
-    return d.toLocaleDateString(undefined, {
+    return new Date(iso + "T00:00:00").toLocaleDateString(undefined, {
       weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  const fmtShortDate = (iso) => {
+    if (!iso) return "";
+    return new Date(iso + "T00:00:00").toLocaleDateString(undefined, {
       month: "short",
       day: "numeric",
     });
@@ -46,13 +52,32 @@
 
   const fmtMinutes = (minutes) => {
     if (minutes == null) return "—";
-    const h = Math.floor(minutes / 60);
-    const m = Math.round(minutes % 60);
-    return `${h}h ${m}m`;
+    return `${Math.floor(minutes / 60)}h ${Math.round(minutes % 60)}m`;
   };
 
   const fmtNumber = (value, digits = 0) =>
     value == null ? "—" : Number(value).toFixed(digits);
+
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+  const dbLabel = (path) => {
+    if (!path) return "examples/demo.rl";
+    const marker = "examples/";
+    const at = path.lastIndexOf(marker);
+    if (at !== -1) return path.slice(at);
+    return path.split(/[\\/]/).pop();
+  };
+
+  const avg = (values) => {
+    const valid = values.filter((v) => v != null && !Number.isNaN(v));
+    if (!valid.length) return null;
+    return valid.reduce((sum, v) => sum + v, 0) / valid.length;
+  };
+
+  const energyOf = (row) =>
+    Object.prototype.hasOwnProperty.call(row, "nextEnergy") ? row.nextEnergy : row.energy;
+  const onsetOf = (row) =>
+    Object.prototype.hasOwnProperty.call(row, "nextOnsetMin") ? row.nextOnsetMin : row.onsetMin;
 
   const statusPill = (status) => {
     const cls =
@@ -65,6 +90,20 @@
             : "";
     return `<span class="pill ${cls}">${esc(status || "unknown")}</span>`;
   };
+
+  const ICONS = {
+    moon: '<svg viewBox="0 0 24 24" fill="none"><path d="M20.5 14.2A8.2 8.2 0 019.8 3.5 8.5 8.5 0 1020.5 14.2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.5v5l3.2 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 20s-7.5-4.6-7.5-9.6A4.4 4.4 0 0112 7.2a4.4 4.4 0 017.5 3.2C19.5 15.4 12 20 12 20z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M12 3v2M12 19v2M5 5l1.5 1.5M17.5 17.5L19 19M3 12h2M19 12h2M5 19l1.5-1.5M17.5 6.5L19 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    coffee: '<svg viewBox="0 0 24 24" fill="none"><path d="M5 8h11v6a4 4 0 01-4 4H9a4 4 0 01-4-4V8z" stroke="currentColor" stroke-width="1.6"/><path d="M16 9h1.5a2.5 2.5 0 010 5H16M7 3.5v2M10.5 3.5v2M14 3.5v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    walk: '<svg viewBox="0 0 24 24" fill="none"><circle cx="13" cy="4.5" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M9 21l2.5-5 2-2 .8 3.2L17 21M13.5 14l-2-4.5-3 1.5M13.5 14l4-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 4.5l8 14H4l8-14z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10v3.5M12 16.2v.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  };
+
+  const icon = (name) => ICONS[name] || ICONS.spark;
 
   async function api(path, options) {
     const response = await fetch(path, {
@@ -84,28 +123,22 @@
     return response.json();
   }
 
-  function setBanner(message) {
-    const el = $("#footer-health");
-    if (el) el.textContent = message;
-  }
-
   /* ---------------- shell ---------------- */
 
   function bindShell() {
-    $$(".rail-btn[data-panel]").forEach((button) => {
-      button.addEventListener("click", () => showPanel(button.dataset.panel));
+    $$("[data-page]").forEach((button) => {
+      button.addEventListener("click", () => showPage(button.dataset.page));
     });
 
-    $("#panel-close").addEventListener("click", () => showPanel("graph"));
-
-    $("#panel-toggle").addEventListener("click", () => {
-      const panel = $("#panel");
-      if (panel.dataset.open === "false") showPanel(state.lastPanel || "today");
-      else showPanel("graph");
+    $("#checkin-shortcut").addEventListener("click", () => {
+      showPage("today");
+      const card = $("#today-experiment");
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("flash");
+        setTimeout(() => card.classList.remove("flash"), 2200);
+      }
     });
-
-    $("#console-toggle").addEventListener("click", () => toggleConsole());
-    $("#console-close").addEventListener("click", () => toggleConsole(false));
 
     $("#graph-search").addEventListener("input", onSearchInput);
     $("#graph-search").addEventListener("keydown", onSearchKey);
@@ -114,7 +147,7 @@
     });
 
     document.addEventListener("click", (event) => {
-      if (!event.target.closest(".search-wrap")) hideSearch();
+      if (!event.target.closest(".search")) hideSearch();
     });
 
     document.addEventListener("keydown", (event) => {
@@ -124,78 +157,70 @@
         event.preventDefault();
         $("#graph-search").focus();
       }
-      if (event.key === "Escape") {
-        hideSearch();
-        if (!$("#console").hidden) toggleConsole(false);
-        else if (!$("#panel").dataset.open !== "false") {
-          /* keep panel */
-        }
-      }
+      if (event.key === "Escape") hideSearch();
     });
-
-    const hash = location.hash.replace("#", "");
-    if (["graph", "today", "evidence", "experiment", "schema"].includes(hash)) {
-      state.panel = hash;
-      state.lastPanel = hash === "graph" ? "today" : hash;
-    }
   }
 
-  function showPanel(name) {
-    state.panel = name;
-    if (name !== "graph") state.lastPanel = name;
-    $$(".rail-btn[data-panel]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.panel === name);
+  function bindGo(root = document) {
+    $$("[data-go]", root).forEach((button) => {
+      if (button.dataset.bound) return;
+      button.dataset.bound = "1";
+      button.addEventListener("click", () => showPage(button.dataset.go));
     });
-    const panel = $("#panel");
-    if (name === "graph") {
-      panel.dataset.open = "false";
-      document.body.classList.remove("panel-open");
-      history.replaceState(null, "", "#graph");
-      return;
-    }
-    panel.dataset.open = "true";
-    document.body.classList.add("panel-open");
+  }
+
+  function showPage(name) {
+    const valid = ["today", "evidence", "experiments", "graph", "relate"];
+    if (!valid.includes(name)) return;
+    state.page = name;
+    $$(".page").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
+    $$("[data-page]").forEach((button) =>
+      button.classList.toggle("active", button.dataset.page === name)
+    );
+    const labels = {
+      today: "Today",
+      evidence: "Evidence",
+      experiments: "Experiments",
+      graph: "Graph",
+      relate: "Relate",
+    };
+    $("#crumb").textContent = labels[name] || name;
     history.replaceState(null, "", `#${name}`);
-
-    const meta = {
-      today: ["Your day", "Today"],
-      evidence: ["Association", "Evidence"],
-      experiment: ["N-of-1 loop", "Experiments"],
-      schema: ["Connected context", "Schema"],
-    }[name] || ["Relate graph", name];
-
-    $("#panel-eyebrow").textContent = meta[0];
-    $("#panel-title").textContent = meta[1];
-
-    if (name === "today") renderToday();
-    if (name === "evidence") renderEvidence();
-    if (name === "experiment") renderExperiment();
-    if (name === "schema") renderSchema();
+    bindGo();
+    if (name === "graph") {
+      requestAnimationFrame(() => {
+        ensureGraph();
+        setTimeout(() => state.graphView && state.graphView.fit(), 80);
+      });
+    }
   }
 
-  /* ---------------- graph ---------------- */
-
-  function renderGraph() {
+  function ensureGraph() {
+    if (state.graphView) return;
     const root = $("#graph-root");
-    if (!state.graph) {
-      $("#graph-fallback").hidden = false;
-      return;
-    }
-    $("#graph-fallback").hidden = true;
-    state.graphView = WellLoop3D.render(root, state.graph, { layout: "timeline" });
+    if (!root || !state.graph) return;
+    state.graphView = WellLoop3D.render(root, state.graph, { source: "examples/demo.rl" });
   }
 
   function focusNode(id) {
-    if (!state.graphView) return;
-    state.graphView.select(String(id));
     hideSearch();
+    showPage("graph");
+    setTimeout(() => {
+      ensureGraph();
+      if (state.graphView) state.graphView.select(String(id));
+    }, 90);
   }
 
   function centerNode(id) {
-    if (!state.graphView) return;
-    state.graphView.select(String(id));
-    state.graphView.focus(String(id));
     hideSearch();
+    showPage("graph");
+    setTimeout(() => {
+      ensureGraph();
+      if (state.graphView) {
+        state.graphView.select(String(id));
+        state.graphView.focus(String(id));
+      }
+    }, 90);
   }
 
   /* ---------------- search ---------------- */
@@ -284,129 +309,383 @@
     if (results) results.hidden = true;
   }
 
+  /* ---------------- shared data helpers ---------------- */
+
+  function lastDays(count) {
+    return (state.evidence?.days || [])
+      .filter((row) => Number.isInteger(row.dayIndex))
+      .sort((a, b) => a.dayIndex - b.dayIndex)
+      .slice(-count);
+  }
+
+  function balanceFor(t, active) {
+    const sleep = t.sleepDuration != null ? clamp((t.sleepDuration / 450) * 100, 0, 100) : 55;
+    const energy = t.energy != null ? clamp(60 + (t.energy - 5) * 8, 0, 100) : 55;
+    const stress = t.stress != null ? clamp(60 + (7 - t.stress) * 6, 0, 100) : 55;
+    const adherence = active ? 88 : 70;
+    const score = Math.round(sleep * 0.35 + energy * 0.25 + stress * 0.15 + adherence * 0.25);
+    const label =
+      score >= 80 ? "In a good rhythm" : score >= 68 ? "Finding its balance" : "A gentle reset could help";
+    const headline =
+      score >= 80
+        ? "You're in a good rhythm today."
+        : score >= 68
+          ? "Your day is finding its balance."
+          : "Today might call for a softer pace.";
+    const copy =
+      "Your sleep looks close to your recent rhythm. A little movement and a mindful pause could make today feel even better.";
+
+    const week = lastDays(7);
+    const avgEnergy = avg(week.map(energyOf));
+    let delta = "A personal summary from today's demo data.";
+    if (t.energy != null && avgEnergy != null) {
+      const diff = t.energy - avgEnergy;
+      const direction = diff >= 0 ? "↑" : "↓";
+      delta = `${direction} ${Math.abs(diff).toFixed(1)} vs your 7-day average`;
+    }
+    return { score, label, headline, copy, delta };
+  }
+
+  function deltaText(value, unit, invert = false) {
+    if (value == null || Number.isNaN(value)) return "";
+    const good = invert ? value < 0 : value > 0;
+    const arrow = value > 0 ? "↑" : value < 0 ? "↓" : "→";
+    const cls = value === 0 ? "" : good ? "positive" : "negative";
+    return `<span class="${cls}">${arrow} ${Math.abs(value).toFixed(unit === "min" ? 0 : 1)}${unit}</span> vs 7-day average`;
+  }
+
   /* ---------------- today ---------------- */
 
   function renderToday() {
-    const root = $("#panel-body");
+    const root = $("#page-today");
     const t = state.today;
     if (!t) {
       root.innerHTML = `<div class="card"><p class="empty">No daily context found. Run <code>make sample</code>.</p></div>`;
       return;
     }
-
     const active = state.experiments.find((e) =>
       ["baseline_in_progress", "intervention_in_progress"].includes(e.status)
     );
+    const b = balanceFor(t, active);
+    const week = lastDays(7);
+    const avgEnergy = avg(week.map(energyOf));
+    const avgOnset = avg(week.map(onsetOf));
+    const energyDelta = t.energy != null && avgEnergy != null ? t.energy - avgEnergy : null;
+    const onsetDelta = t.onsetMin != null && avgOnset != null ? t.onsetMin - avgOnset : null;
 
-    const contextItems = [];
-    if (t.habits.length) {
-      contextItems.push(
-        `<li><span class="dot amber"></span><span>${t.habits.map(esc).join(", ")}</span></li>`
-      );
+    const moments = [];
+    if (t.energy != null || t.stress != null) {
+      moments.push({
+        icon: "sun",
+        bg: "#eee8ff",
+        title: "Morning check-in",
+        detail: `Energy ${t.energy ?? "—"} · Stress ${t.stress ?? "—"}`,
+        time: "8:10",
+      });
     }
-    if (t.confounders.length) {
-      contextItems.push(
-        `<li><span class="dot red"></span><span>${t.confounders.map((c) => esc(c.label)).join(", ")}</span></li>`
-      );
-    }
-    (t.coverage || []).forEach((c) => {
-      contextItems.push(
-        `<li><span class="dot grey"></span><span>${esc(c.metric)}: ${esc(
-          String(c.state).replaceAll("_", " ")
-        )}</span></li>`
-      );
+    (t.habits || []).forEach((habit) => {
+      moments.push({
+        icon: "coffee",
+        bg: "#ffedf2",
+        title: habit,
+        detail: "Logged today",
+        time: "",
+      });
     });
-    if (t.lateEntry) {
-      contextItems.push(
-        `<li><span class="dot indigo"></span><span>Energy was entered late (after the day).</span></li>`
-      );
-    }
-    (t.checkins || []).forEach((c) => {
-      contextItems.push(
-        `<li><span class="dot teal"></span><span>${esc(c.experiment || "Experiment")}: ${esc(c.status)}</span></li>`
-      );
+    (t.confounders || []).forEach((confounder) => {
+      moments.push({
+        icon: "alert",
+        bg: "#fff3d8",
+        title: confounder.label || confounder,
+        detail: "Context that may shape today",
+        time: "",
+      });
     });
-    if (!contextItems.length) {
-      contextItems.push(`<li><span class="dot grey"></span><span>No habits or context logged.</span></li>`);
+    (t.checkins || []).forEach((checkin) => {
+      moments.push({
+        icon: "check",
+        bg: "#e4f5ee",
+        title: checkin.experiment || "Experiment",
+        detail: checkin.status,
+        time: "",
+      });
+    });
+    (t.coverage || []).forEach((coverage) => {
+      moments.push({
+        icon: "moon",
+        bg: "#eaf2ff",
+        title: `${coverage.metric} ${String(coverage.state).replaceAll("_", " ")}`,
+        detail: "Data gap, not a zero",
+        time: "",
+      });
+    });
+    if (!moments.length) {
+      moments.push({
+        icon: "spark",
+        bg: "#f3efff",
+        title: "A quiet day",
+        detail: "No habits or context logged yet",
+        time: "",
+      });
     }
 
-    const activeBlock = active
-      ? `<div class="row between">
-           <div>
-             <div class="eyebrow">Active experiment</div>
-             <h3>${esc(active.name)}</h3>
-             <p class="note">${esc(active.behaviour || "")} · ${esc(active.startDate)} to ${esc(active.endDate)}</p>
-           </div>
-           ${statusPill(active.status)}
-         </div>
-         <div class="row mt-12">
-           <button class="btn accent small" data-checkin="done">Done today</button>
-           <button class="btn secondary small" data-checkin="skipped">Skipped</button>
-           <button class="btn secondary small" data-checkin="unknown">Unknown</button>
-         </div>
-         <p class="note mt-8" id="checkin-note"></p>`
-      : `<p class="note">No experiment is active. Open Experiments to start one.</p>`;
+    const exp = active || state.experiments[0];
+    let expTag = "EXPERIMENT";
+    let expName = "Start a small experiment";
+    let expCopy = "Turn one pattern into a measurable, personal test.";
+    let expProgress = 0;
+    let expFootLeft = "No experiment yet";
+    let expFootRight = "0%";
+    if (exp) {
+      const detail = state.detail && state.detail.id === exp.id ? state.detail : null;
+      const start = exp.startDate ? new Date(exp.startDate + "T00:00:00") : null;
+      const end = exp.endDate ? new Date(exp.endDate + "T00:00:00") : null;
+      const totalDays = start && end ? Math.max(1, Math.round((end - start) / 86400000) + 1) : 14;
+      const logged = detail?.checkins?.length || 0;
+      expName = exp.name;
+      expCopy = exp.behaviour || exp.hypothesis || "A personal experiment.";
+      if (exp.status === "evaluated" && exp.result) {
+        expTag = "RESULT";
+        expProgress = Math.round((exp.result.adherenceRate || 0) * 100);
+        expFootLeft = exp.result.summary ? "Stored result" : "Evaluated";
+        expFootRight = `${expProgress}% adherence`;
+      } else {
+        expTag = `DAY ${Math.min(totalDays, logged + 1)} OF ${totalDays}`;
+        expProgress = Math.round((logged / totalDays) * 100);
+        expFootLeft = `${logged} of ${totalDays} days logged`;
+        expFootRight = `${expProgress}%`;
+      }
+    }
+
+    const isEvaluated = exp && exp.status === "evaluated";
 
     root.innerHTML = `
-      <div class="card accent">
-        <div class="row between">
-          <div>
-            <div class="eyebrow">Sample day</div>
-            <h2 style="margin:2px 0 4px;font-family:var(--serif);font-size:25px">${esc(fmtDate(t.date))}</h2>
-            <p class="note">Sleep and morning energy are attributed to the wake-up day.</p>
-          </div>
-          <span class="badge teal">${esc(t.weekday || "")}</span>
+      <div class="head">
+        <div>
+          <div class="eyebrow">Your daily rhythm</div>
+          <h1>Good morning.</h1>
+          <p class="sub">A gentle check-in with the signals that shape how you feel.</p>
         </div>
-        <div class="stats mt-12">
-          <div class="stat"><div class="value">${t.sleepDuration == null ? "—" : fmtMinutes(t.sleepDuration)}</div><div class="label">sleep duration</div><div class="note">${t.sleepQuality == null ? "missing" : `quality ${t.sleepQuality}/10`}</div></div>
-          <div class="stat"><div class="value">${t.sleepOnset ? esc(t.sleepOnset) : "—"}</div><div class="label">sleep onset</div><div class="note">${t.onsetMin == null ? "missing" : `${t.onsetMin} min after 22:00`}</div></div>
-          <div class="stat"><div class="value">${t.energy == null ? "—" : esc(t.energy)}</div><div class="label">energy</div><div class="note">${t.energy == null ? "not logged" : "morning check-in"}</div></div>
-          <div class="stat"><div class="value">${t.stress == null ? "—" : esc(t.stress)}</div><div class="label">stress</div><div class="note">${t.stress == null ? "not logged" : "self-reported"}</div></div>
+        <button class="btn" type="button" data-go="experiments">＋ &nbsp; Check in with yourself</button>
+      </div>
+
+      <div class="hero">
+        <div class="balance">
+          <div class="balance-copy">
+            <div class="eyebrow">Today, at a glance</div>
+            <h2>${esc(b.headline)}</h2>
+            <p>${esc(b.copy)}</p>
+            <button class="btn" type="button" data-go="evidence">Explore today's evidence &nbsp;→</button>
+          </div>
+          <div class="tip">✦ &nbsp; <b>Gentle reminder</b><br />Small steps count.</div>
+        </div>
+        <div class="dailycard">
+          <div class="cardtop">Daily balance <small>From today's demo data</small></div>
+          <div class="balance-score">
+            <div class="ring" style="--p:${b.score}">
+              <strong>${b.score}</strong>
+              <span>/100</span>
+            </div>
+            <div class="scorecopy">
+              <b>${esc(b.label)}</b>
+              <small>Sleep, energy, stress and adherence</small>
+              <div class="delta">${esc(b.delta)}</div>
+            </div>
+          </div>
+          <div class="dailyfoot">A personal summary, not a medical assessment.</div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="eyebrow">Your context</div>
-        <ul class="list mt-8">${contextItems.join("")}</ul>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metrichead">Sleep duration <span class="metricicon">${icon("moon")}</span></div>
+          <div class="value">${fmtMinutes(t.sleepDuration)}</div>
+          <div class="foot">${t.sleepQuality == null ? "Quality not logged" : `Quality ${t.sleepQuality}/10`}</div>
+        </div>
+        <div class="metric">
+          <div class="metrichead">Sleep onset <span class="metricicon">${icon("clock")}</span></div>
+          <div class="value">${t.sleepOnset ? esc(t.sleepOnset) : "—"}</div>
+          <div class="foot">${t.onsetMin == null ? "No onset recorded" : `${t.onsetMin} min after 22:00`}${onsetDelta != null ? ` · ${deltaText(onsetDelta, "min", true)}` : ""}</div>
+        </div>
+        <div class="metric">
+          <div class="metrichead">Energy <span class="metricicon">${icon("spark")}</span></div>
+          <div class="value">${t.energy == null ? "—" : esc(t.energy)} <small>/ 10</small></div>
+          <div class="foot">${energyDelta != null ? deltaText(energyDelta, " pts") : "Self-reported this morning"}</div>
+        </div>
+        <div class="metric">
+          <div class="metrichead">Stress <span class="metricicon">${icon("heart")}</span></div>
+          <div class="value">${t.stress == null ? "—" : esc(t.stress)} <small>/ 10</small></div>
+          <div class="foot">Self-reported this morning</div>
+        </div>
       </div>
 
-      <div class="card">${activeBlock}</div>
-
-      <div class="card">
-        <div class="eyebrow">Next best test</div>
-        ${
-          state.next.length
-            ? `<h3 class="mt-8">${esc(state.next[0].statement)}</h3>
-               <p class="note">${esc((state.next[0].reasons || []).join(" · "))}</p>
-               <button class="btn secondary small mt-12" data-use-hypothesis="${esc(state.next[0].id)}">Use this hypothesis</button>`
-            : `<p class="note mt-8">No untested hypothesis. Add one in Experiments.</p>`
-        }
-      </div>
-
-      <div class="card">
-        <div class="row between">
-          <div>
-            <div class="eyebrow">Data quality</div>
-            <h3>${state.pattern ? state.pattern.window.nDays : "—"} days in the evidence window</h3>
+      <div class="content grid">
+        <div class="card">
+          <div class="cardhead">
+            <div><h3>Your energy, over time</h3><p>Daily self-reported energy · last 14 days</p></div>
+            <button class="link" type="button" data-go="evidence">See trends →</button>
           </div>
-          <div class="row">
-            <span class="badge teal">${state.pattern ? state.pattern.window.nDays - state.pattern.missing : "—"} complete</span>
-            <span class="badge amber">${state.pattern ? state.pattern.missing : "—"} incomplete</span>
+          <div class="chart">
+            <div class="axis"><span>10</span><span>7</span><span>4</span><span>1</span></div>
+            <div id="energy-chart"></div>
+            <div class="days" id="energy-days"></div>
+          </div>
+          <div class="legend"><span><i class="dot"></i>Energy rating</span><span><i class="dot lav"></i>Trend area</span></div>
+        </div>
+
+        <div class="card">
+          <div class="cardhead">
+            <div><h3>Today's moments</h3><p>A few things in your day</p></div>
+            <button class="link" type="button" data-go="evidence">Journal →</button>
+          </div>
+          <div class="events">
+            ${moments
+              .slice(0, 4)
+              .map(
+                (moment) => `
+              <div class="event">
+                <div class="eventicon" style="background:${moment.bg}">${icon(moment.icon)}</div>
+                <div><b>${esc(moment.title)}</b><small>${esc(moment.detail)}</small></div>
+                <time>${esc(moment.time)}</time>
+              </div>`
+              )
+              .join("")}
           </div>
         </div>
-        <p class="note mt-8">Missing days are excluded from comparisons, never scored as zero. The <b>×</b> marks on the evidence timeline are gaps, not zeros.</p>
+
+        <div class="card">
+          <div class="cardhead">
+            <div><h3>A pattern to explore</h3><p>From your illustrative history</p></div>
+            <span class="pill">NEW</span>
+          </div>
+          <div class="pattern">
+            <span class="tag">Observed association</span>
+            <b>Afternoon caffeine and sleep</b>
+            <p>${esc(state.pattern?.summary || "No association is available yet.")}</p>
+          </div>
+          <div class="evidence-note"><b>Not a causal finding.</b> ${
+            state.pattern
+              ? `n=${state.pattern.n.onsetCaffeine} vs ${state.pattern.n.onsetNoCaffeine} · ${state.pattern.missing} incomplete days.`
+              : "Small synthetic sample."
+          }</div>
+          <button class="link" type="button" data-go="evidence">Explore this pattern →</button>
+        </div>
+      </div>
+
+      <div class="lower grid">
+        <div class="card">
+          <div class="cardhead">
+            <div><h3>Your connected wellness</h3><p>How today's signals relate in your personal graph</p></div>
+            <button class="link" type="button" data-go="graph">Open graph →</button>
+          </div>
+          <div class="graphpreview" id="graph-preview"></div>
+          <div class="graphfoot"><span>6 connected concepts · demo graph</span><span class="pill derived">Relate model</span></div>
+        </div>
+
+        <div class="card" id="today-experiment">
+          <div class="cardhead">
+            <div><h3>A small experiment</h3><p>Curiosity, not pressure</p></div>
+            <span class="pill synthetic">${isEvaluated ? "Stored result" : "Simulated"}</span>
+          </div>
+          <div class="experiment">
+            <span class="tag">${esc(expTag)}</span>
+            <h4>${esc(expName)}</h4>
+            <p>${esc(expCopy)}</p>
+            <div class="progress"><i style="--p:${expProgress}%"></i></div>
+            <div class="progressfoot"><span>${esc(expFootLeft)}</span><span>${esc(expFootRight)}</span></div>
+            ${
+              active
+                ? `<div class="row mt-8">
+                    <button class="btn secondary small" type="button" data-checkin="done">Done today</button>
+                    <button class="btn secondary small" type="button" data-checkin="skipped">Skipped</button>
+                    <button class="btn secondary small" type="button" data-checkin="unknown">Unknown</button>
+                    <span class="note" id="today-checkin-note"></span>
+                  </div>`
+                : ""
+            }
+          </div>
+          <div class="evidence-note">A personal experiment can suggest patterns; it cannot establish medical causation.</div>
+          <button class="link" type="button" data-go="experiments">View experiment →</button>
+        </div>
       </div>`;
 
+    renderEnergyChart($("#energy-chart"), $("#energy-days"), lastDays(14));
+    renderGraphPreview($("#graph-preview"));
+
+    bindGo(root);
     $$("[data-checkin]", root).forEach((button) => {
       button.addEventListener("click", () => submitCheckin(active, button.dataset.checkin));
     });
-    $$("[data-use-hypothesis]", root).forEach((button) => {
-      button.addEventListener("click", () => {
-        const item = state.next.find((n) => n.id === button.dataset.useHypothesis);
-        showPanel("experiment");
-        prefillExperiment(item ? item.statement : "");
-      });
-    });
+  }
+
+  function renderEnergyChart(container, daysEl, days) {
+    const rows = (days || []).filter((row) => Number.isInteger(row.dayIndex));
+    const points = rows
+      .map((row, index) => ({ index, value: energyOf(row), date: row.date }))
+      .filter((point) => point.value != null);
+    if (points.length < 2) {
+      container.innerHTML = '<p class="empty" style="padding-top:40px">Not enough energy check-ins yet.</p>';
+      if (daysEl) daysEl.innerHTML = "";
+      return;
+    }
+
+    const W = 600;
+    const H = 160;
+    const pad = 8;
+    const x = (i) => pad + (i / Math.max(1, points.length - 1)) * (W - pad * 2);
+    const y = (v) => H - pad - ((v - 1) / 9) * (H - pad * 2);
+    const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join(" ");
+    const area = `${line} L${x(points.length - 1).toFixed(1)} ${H - pad} L${x(0).toFixed(1)} ${H - pad} Z`;
+
+    container.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Energy over time">
+        <g stroke="#eeeaf4" stroke-width="1">
+          <path d="M0 ${y(10)}H${W}M0 ${y(7)}H${W}M0 ${y(4)}H${W}M0 ${y(1)}H${W}" />
+        </g>
+        <defs>
+          <linearGradient id="energyFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#a99aef" stop-opacity=".42" />
+            <stop offset="1" stop-color="#e8e2ff" stop-opacity=".05" />
+          </linearGradient>
+        </defs>
+        <path d="${area}" fill="url(#energyFill)" />
+        <path d="${line}" fill="none" stroke="#7668dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <g fill="#7668dc" stroke="#fff" stroke-width="3">
+          ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4.2" />`).join("")}
+        </g>
+      </svg>`;
+
+    if (daysEl) {
+      const picks = [0, Math.floor((points.length - 1) / 2), points.length - 1];
+      daysEl.innerHTML = picks
+        .map((index) => `<span>${esc(fmtShortDate(points[index].date))}</span>`)
+        .join("");
+    }
+  }
+
+  function renderGraphPreview(container) {
+    if (!container) return;
+    const nodes = [
+      { x: 300, y: 92, r: 30, fill: "#7b6cdb", text: "#fff", label: "You" },
+      { x: 140, y: 45, r: 22, fill: "#cbbaf5", text: "#51477d", label: "Sleep" },
+      { x: 460, y: 42, r: 22, fill: "#f4c8db", text: "#80536a", label: "Mood" },
+      { x: 90, y: 142, r: 21, fill: "#c9e0ff", text: "#4e6792", label: "Habits" },
+      { x: 505, y: 142, r: 21, fill: "#ffe2c8", text: "#88674f", label: "Activity" },
+      { x: 300, y: 164, r: 21, fill: "#d7efe4", text: "#527764", label: "Energy" },
+    ];
+    container.innerHTML = `
+      <svg viewBox="0 0 600 190" role="img" aria-label="Wellness graph preview">
+        <g stroke="#c9c1e3" stroke-width="2" fill="none">
+          <path d="M300 92L140 45L90 142M300 92L460 42L505 142M300 92L300 164M140 45L460 42M90 142L300 164L505 142" stroke-dasharray="4 5" />
+        </g>
+        ${nodes
+          .map(
+            (node) => `
+          <circle cx="${node.x}" cy="${node.y}" r="${node.r}" fill="${node.fill}" />
+          <text x="${node.x}" y="${node.y + 4}" fill="${node.text}" font-size="10" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${node.label}</text>`
+          )
+          .join("")}
+      </svg>`;
   }
 
   async function submitCheckin(active, status) {
@@ -435,11 +714,11 @@
           adherence: status === "done" ? true : status === "skipped" ? false : null,
         }),
       });
-      const note = $("#checkin-note");
+      const note = $("#today-checkin-note") || $("#checkin-note");
       if (note) note.textContent = `Saved ${status} for ${date}.`;
       await loadData();
     } catch (error) {
-      const note = $("#checkin-note");
+      const note = $("#today-checkin-note") || $("#checkin-note");
       if (note) note.textContent = `Could not save: ${error.message}`;
     }
   }
@@ -447,7 +726,7 @@
   /* ---------------- evidence ---------------- */
 
   function renderEvidence() {
-    const root = $("#panel-body");
+    const root = $("#page-evidence");
     const p = state.pattern;
     if (!p) {
       root.innerHTML = `<div class="card"><p class="empty">No pattern data.</p></div>`;
@@ -455,113 +734,105 @@
     }
     const deltaOnset = p.deltaOnsetMin;
     const deltaEnergy = p.deltaEnergy;
-    const onsetDirection =
-      deltaOnset == null ? "" : deltaOnset > 0 ? "later with caffeine" : "earlier with caffeine";
-    const energyDirection =
-      deltaEnergy == null ? "" : deltaEnergy < 0 ? "lower with caffeine" : "higher with caffeine";
     const ci =
       p.ciOnset && p.ciOnset.low != null
         ? `95% CI ${fmtNumber(p.ciOnset.low)} to ${fmtNumber(p.ciOnset.high)} min`
         : "";
-
     const insightCards = state.insights
       .map(
-        (i) => `
-        <div class="card tight">
-          <div class="row between">
-            <div>
-              <div class="eyebrow">${esc(i.type || "insight")}</div>
-              <h4>${esc(i.summary.split(".")[0])}.</h4>
-            </div>
-            ${statusPill(i.claimType || i.status)}
-          </div>
-          <p class="note mt-8">${esc(i.summary)}</p>
-          <div class="row mt-8">
-            ${(i.windows || [])
-              .map(
-                (w) =>
-                  `<span class="badge">${esc(w.phase || "window")} · n=${esc(w.sampleSize ?? "—")}</span>`
-              )
-              .join("")}
-          </div>
+        (insight) => `
+        <div class="pattern" style="margin-bottom:9px">
+          <span class="tag">${esc(insight.type || "insight")}</span>
+          <b>${esc(insight.summary.split(".")[0])}.</b>
+          <p>${esc(insight.summary)}</p>
+          <div class="row mt-8">${statusPill(insight.claimType || insight.status)}</div>
         </div>`
       )
       .join("");
 
     root.innerHTML = `
-      <div class="card accent">
-        <div class="row between">
-          <div>
-            <div class="eyebrow">Association in your own data</div>
-            <h2 style="margin:2px 0 4px;font-family:var(--serif);font-size:24px">Afternoon caffeine and sleep</h2>
+      <div class="head">
+        <div>
+          <div class="eyebrow">Your evidence</div>
+          <h1>What your data is telling you.</h1>
+          <p class="sub">A careful look at one pattern, with the exact days behind it.</p>
+        </div>
+        <button class="btn" type="button" data-go="experiments">Turn it into an experiment →</button>
+      </div>
+
+      <div class="hero">
+        <div class="balance">
+          <div class="balance-copy">
+            <div class="eyebrow">Observed association</div>
+            <h2>Afternoon caffeine and sleep.</h2>
+            <p>${esc(p.summary)}</p>
+            <span class="badge indigo">Association, not proof</span>
           </div>
-          ${statusPill(p.claimType)}
+          <div class="tip">✦ &nbsp; <b>${p.missing} incomplete days</b><br />Missing days are excluded, never scored as zero.</div>
         </div>
-        <p class="evidence-summary">${esc(p.summary)}</p>
-        <div class="metrics">
-          <div class="metric"><div class="k">Caffeine days</div><div class="v">${p.n.caffeineDays}</div><div class="s">n=${p.n.onsetCaffeine} with sleep</div></div>
-          <div class="metric"><div class="k">No-caffeine days</div><div class="v">${p.n.noCaffeineDays}</div><div class="s">n=${p.n.onsetNoCaffeine} with sleep</div></div>
-          <div class="metric"><div class="k">Onset difference</div><div class="v">${deltaOnset == null ? "—" : `${deltaOnset > 0 ? "+" : ""}${fmtNumber(deltaOnset)} min`}</div><div class="s">${esc(onsetDirection)}${ci ? ` · ${esc(ci)}` : ""}</div></div>
-          <div class="metric"><div class="k">Energy difference</div><div class="v">${deltaEnergy == null ? "—" : `${deltaEnergy > 0 ? "+" : ""}${fmtNumber(deltaEnergy, 1)}`}</div><div class="s">${esc(energyDirection)}</div></div>
-        </div>
-        <div class="row mt-12">
-          <span class="badge">${esc(p.window.startDate)} to ${esc(p.window.endDate)}</span>
-          <span class="badge amber">${p.missing} incomplete days</span>
-        </div>
-        <p class="note mt-8">${esc((p.limitations || []).join(" "))}</p>
-      </div>
-
-      <div class="card">
-        <div class="eyebrow">What this is not</div>
-        <h3 class="mt-8">An association, not proof.</h3>
-        <p class="note mt-8">The comparison is observational. Travel, illness, late exercise and stress can all move sleep and energy.</p>
-        <div class="eyebrow mt-16">Next test</div>
-        ${
-          state.next.length
-            ? `<p class="note mt-8"><b>${esc(state.next[0].statement)}</b></p>
-               <p class="note">${esc((state.next[0].reasons || []).join(" · "))}</p>
-               <button class="btn accent small mt-8" data-use-hypothesis="${esc(state.next[0].id)}">Design this experiment</button>`
-            : `<p class="note mt-8">No untested hypothesis.</p>`
-        }
-      </div>
-
-      <div class="card">
-        <div class="eyebrow">Experiment results</div>
-        <div class="mt-8">${insightCards || `<p class="note">No experiment result yet.</p>`}</div>
-      </div>
-
-      <div class="card">
-        <div class="row between">
-          <div>
-            <div class="eyebrow">Evidence path</div>
-            <h3>Every point is a day in the graph</h3>
+        <div class="dailycard">
+          <div class="cardtop">The numbers <small>${esc(p.window.startDate)} to ${esc(p.window.endDate)}</small></div>
+          <div class="metrics" style="grid-template-columns:1fr 1fr; margin:16px 0 0">
+            <div class="metric"><div class="metrichead">Caffeine days</div><div class="value">${p.n.caffeineDays}</div><div class="foot">n=${p.n.onsetCaffeine} with sleep</div></div>
+            <div class="metric"><div class="metrichead">No caffeine</div><div class="value">${p.n.noCaffeineDays}</div><div class="foot">n=${p.n.onsetNoCaffeine} with sleep</div></div>
+            <div class="metric"><div class="metrichead">Onset difference</div><div class="value">${deltaOnset == null ? "—" : `${deltaOnset > 0 ? "+" : ""}${fmtNumber(deltaOnset)} min`}</div><div class="foot">${esc(ci)}</div></div>
+            <div class="metric"><div class="metrichead">Energy difference</div><div class="value">${deltaEnergy == null ? "—" : `${deltaEnergy > 0 ? "+" : ""}${fmtNumber(deltaEnergy, 1)}`}</div><div class="foot">${deltaEnergy != null && deltaEnergy < 0 ? "Lower with caffeine" : "Higher with caffeine"}</div></div>
           </div>
-          <span class="note">${state.evidence ? state.evidence.days.length : 0} days</span>
+          <div class="dailyfoot">A comparison in one person's data, not a controlled trial.</div>
         </div>
-        <div class="timeline-wrap" id="timeline"></div>
       </div>
 
-      <details class="card" id="records-details">
-        <summary class="eyebrow" style="cursor:pointer">Supporting records · SUPPORTED_BY → CONTAINS → Day</summary>
-        <div id="records"></div>
+      <div class="content grid">
+        <div class="card">
+          <div class="cardhead"><div><h3>What this is not</h3><p>Keep the claim honest</p></div></div>
+          <p class="note">This is an observational comparison. Travel, illness, late exercise and stress can all move sleep and energy. The app never turns this association into a causal claim.</p>
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><h3>Next test</h3><p>What to try next</p></div></div>
+          ${
+            state.next.length
+              ? `<p class="note"><b>${esc(state.next[0].statement)}</b></p>
+                 <p class="note mt-8">${esc((state.next[0].reasons || []).join(" · "))}</p>
+                 <button class="btn secondary small mt-12" type="button" data-use-hypothesis="${esc(state.next[0].id)}">Design this experiment</button>`
+              : `<p class="note">No untested hypothesis.</p>`
+          }
+        </div>
+        <div class="card">
+          <div class="cardhead"><div><h3>Experiment results</h3><p>Stored in the same graph</p></div></div>
+          ${insightCards || `<p class="note">No experiment result yet.</p>`}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardhead">
+          <div><h3>Your evidence path</h3><p>Every point is a day in the graph · SUPPORTED_BY → CONTAINS → Day</p></div>
+          <span class="badge">${state.evidence ? state.evidence.days.length : 0} days</span>
+        </div>
+        <div class="timeline-wrap" id="evidence-timeline" style="border:0;background:transparent;padding:0"></div>
+      </div>
+
+      <details class="card" id="evidence-records" style="margin-top:14px">
+        <summary class="eyebrow" style="cursor:pointer;margin:0">Supporting records</summary>
+        <div id="evidence-records-body"></div>
       </details>`;
 
     if (state.evidence) {
-      WellLoopGraph.renderTimeline($("#timeline"), state.evidence.days);
+      WellLoopGraph.renderTimeline($("#evidence-timeline"), state.evidence.days);
     }
-    const details = $("#records-details");
+    const details = $("#evidence-records");
     if (details) {
       details.addEventListener("toggle", () => {
-        if (details.open && state.evidence && !$("#records").dataset.rendered) {
-          WellLoopGraph.renderEvidenceTable($("#records"), state.evidence.days);
-          $("#records").dataset.rendered = "1";
+        if (details.open && state.evidence && !$("#evidence-records-body").dataset.rendered) {
+          WellLoopGraph.renderEvidenceTable($("#evidence-records-body"), state.evidence.days);
+          $("#evidence-records-body").dataset.rendered = "1";
         }
       });
     }
+    bindGo(root);
     $$("[data-use-hypothesis]", root).forEach((button) => {
       button.addEventListener("click", () => {
-        const item = state.next.find((n) => n.id === button.dataset.useHypothesis);
-        showPanel("experiment");
+        const item = state.next.find((entry) => entry.id === button.dataset.useHypothesis);
+        showPage("experiments");
         prefillExperiment(item ? item.statement : "");
       });
     });
@@ -569,37 +840,46 @@
 
   /* ---------------- experiments ---------------- */
 
-  function renderExperiment() {
-    const root = $("#panel-body");
+  function renderExperiments() {
+    const root = $("#page-experiments");
     const experiments = state.experiments || [];
     const detail = state.detail;
 
     const list = experiments
       .map(
-        (e) => `
-        <button class="exp-item${e.id === state.selectedId ? " active" : ""}" data-select="${esc(e.id)}" type="button">
+        (exp) => `
+        <button class="exp-item${exp.id === state.selectedId ? " active" : ""}" data-select="${esc(exp.id)}" type="button">
           <div class="row between">
-            <h4>${esc(e.name)}</h4>
-            ${statusPill(e.status)}
+            <h4>${esc(exp.name)}</h4>
+            ${statusPill(exp.status)}
           </div>
-          <p class="note">${esc(e.behaviour || "")}</p>
+          <p class="note">${esc(exp.behaviour || "")}</p>
           <div class="row mt-8">
-            <span class="badge">${esc(e.startDate)} to ${esc(e.endDate)}</span>
-            ${e.result ? `<span class="badge teal">result ${esc(e.result.status)}</span>` : `<span class="badge amber">no result yet</span>`}
+            <span class="badge">${esc(exp.startDate)} to ${esc(exp.endDate)}</span>
+            ${exp.result ? `<span class="badge teal">result ${esc(exp.result.status)}</span>` : `<span class="badge amber">no result yet</span>`}
           </div>
         </button>`
       )
       .join("");
 
     root.innerHTML = `
-      <div class="card">
-        <div class="eyebrow">Your experiments</div>
-        <p class="note mt-8">One loop: hypothesise, lock the plan, run a baseline, intervene, evaluate.</p>
-        <div class="exp-list mt-12">${list || `<p class="empty">No experiments.</p>`}</div>
+      <div class="head">
+        <div>
+          <div class="eyebrow">Your experiments</div>
+          <h1>Small experiments, real answers.</h1>
+          <p class="sub">One loop: hypothesise, lock the plan, run a baseline, intervene, evaluate.</p>
+        </div>
+        <button class="btn" type="button" id="new-experiment-cta">＋ &nbsp; New experiment</button>
       </div>
-      <div id="experiment-detail">${detail ? renderExperimentDetail(detail) : `<div class="card"><p class="empty">Select an experiment.</p></div>`}</div>
-      <details class="card" id="new-experiment">
-        <summary class="eyebrow" style="cursor:pointer">New experiment</summary>
+      <div class="pagegrid">
+        <div class="card">
+          <div class="cardhead"><div><h3>Your experiments</h3><p>Curiosity, not pressure</p></div></div>
+          <div class="exp-list">${list || `<p class="empty">No experiments.</p>`}</div>
+        </div>
+        <div class="detail-stack" id="experiment-detail">${detail ? renderExperimentDetail(detail) : `<div class="card"><p class="empty">Select an experiment.</p></div>`}</div>
+      </div>
+      <details class="card" id="new-experiment" style="margin-top:14px">
+        <summary class="eyebrow" style="cursor:pointer;margin:0">New experiment</summary>
         <form id="create-experiment" class="mt-12">
           <label>Name</label>
           <input name="name" required value="Screen curfew" />
@@ -614,7 +894,7 @@
           </div>
           <label class="mt-8">Confounders</label>
           <input name="confounders" value="travel, illness, late exercise, high stress" />
-          <div class="row end mt-12"><button class="btn accent" type="submit">Create experiment</button></div>
+          <div class="row end mt-12"><button class="btn" type="submit">Create experiment</button></div>
           <p class="error" id="create-error"></p>
         </form>
       </details>`;
@@ -623,14 +903,20 @@
       button.addEventListener("click", () => selectExperiment(button.dataset.select));
     });
     $("#create-experiment").addEventListener("submit", createExperiment);
+    $("#new-experiment-cta").addEventListener("click", () => {
+      const details = $("#new-experiment");
+      if (details) details.open = true;
+      $("#new-experiment").scrollIntoView({ behavior: "smooth", block: "center" });
+    });
     if (detail) bindExperimentDetail(detail);
+    bindGo(root);
   }
 
   function renderExperimentDetail(detail) {
     const result = detail.result || {};
     const plan = detail.plan || {};
     const confounders = (detail.confounders || [])
-      .map((c) => `<span class="badge red">${esc(c.label || c.name)} · ${esc(c.phase)}</span>`)
+      .map((confounder) => `<span class="badge red">${esc(confounder.label || confounder.name)} · ${esc(confounder.phase)}</span>`)
       .join("");
     const checkinOptions =
       (detail.phasesDetail && detail.phasesDetail.intervention && detail.phasesDetail.intervention.days) ||
@@ -643,7 +929,7 @@
         <div class="row between">
           <div>
             <div class="eyebrow">Experiment</div>
-            <h3 style="font-size:18px">${esc(detail.name)}</h3>
+            <h3 style="font-size:20px">${esc(detail.name)}</h3>
             <p class="note">${esc(detail.behaviour || "")} · ${esc(detail.startDate)} to ${esc(detail.endDate)}</p>
           </div>
           ${statusPill(detail.status)}
@@ -662,13 +948,13 @@
         <div class="row between">
           <div>
             <div class="eyebrow">Result</div>
-            <h3>${esc(result.status || "not evaluated")}</h3>
+            <h3 style="font-size:19px">${esc(result.status || "not evaluated")}</h3>
           </div>
           ${result.status ? statusPill(result.status) : ""}
         </div>
         <p class="note mt-8">${esc(result.summary || "Evaluate when the intervention window has enough complete days.")}</p>
         <div class="row mt-12">
-          <button class="btn accent small" id="evaluate" type="button">Evaluate now</button>
+          <button class="btn small" id="evaluate" type="button">Evaluate now</button>
           <a class="btn secondary small" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Export card</a>
           <button class="btn secondary small" id="focus-experiment" type="button">Focus in graph</button>
         </div>
@@ -676,12 +962,12 @@
       </div>
 
       <div class="card">
-        <div class="eyebrow">Adherence</div>
+        <div class="cardhead"><div><h3>Adherence</h3><p>What actually happened</p></div></div>
         <div id="adherence"></div>
       </div>
 
       <details class="card">
-        <summary class="eyebrow" style="cursor:pointer">Daily check-in</summary>
+        <summary class="eyebrow" style="cursor:pointer;margin:0">Daily check-in</summary>
         <form id="checkin-form" class="form-grid mt-12">
           <div><label>Date</label><input type="date" name="date" value="${esc(lastDay)}" /></div>
           <div><label>Adherence</label><select name="status"><option value="done">Done</option><option value="skipped">Skipped</option><option value="unknown">Unknown</option></select></div>
@@ -701,9 +987,7 @@
       evaluate.addEventListener("click", async () => {
         evaluate.disabled = true;
         try {
-          await api(`/api/experiments/${encodeURIComponent(detail.id)}/evaluate`, {
-            method: "POST",
-          });
+          await api(`/api/experiments/${encodeURIComponent(detail.id)}/evaluate`, { method: "POST" });
           await loadData();
         } catch (error) {
           $("#evaluate-error").textContent = error.message;
@@ -715,10 +999,7 @@
 
     const focus = $("#focus-experiment");
     if (focus) {
-      focus.addEventListener("click", () => {
-        centerNode(detail.id);
-        showPanel("graph");
-      });
+      focus.addEventListener("click", () => centerNode(detail.id));
     }
 
     const form = $("#checkin-form");
@@ -746,13 +1027,12 @@
 
   async function selectExperiment(id) {
     state.selectedId = id;
-    state.panel = "experiment";
     try {
       state.detail = await api(`/api/experiments/${encodeURIComponent(id)}`);
     } catch (_) {
       state.detail = null;
     }
-    renderExperiment();
+    renderExperiments();
     if (state.graphView) state.graphView.select(id);
   }
 
@@ -794,22 +1074,22 @@
           startDate: data.get("startDate") || null,
           confounders: String(data.get("confounders") || "")
             .split(",")
-            .map((s) => s.trim())
+            .map((value) => value.trim())
             .filter(Boolean),
         }),
       });
       state.selectedId = created.id;
-      state.panel = "experiment";
       await loadData();
+      showPage("experiments");
     } catch (err) {
       error.textContent = err.message;
     }
   }
 
-  /* ---------------- schema ---------------- */
+  /* ---------------- relate ---------------- */
 
-  function renderSchema() {
-    const root = $("#panel-body");
+  function renderRelate() {
+    const root = $("#page-relate");
     const labels = state.schema || [];
     const relCounts = {};
     (state.graph?.links || []).forEach((link) => {
@@ -822,115 +1102,82 @@
     );
 
     root.innerHTML = `
-      <div class="card accent">
-        <div class="eyebrow">Persistent store</div>
-        <h3>One file. No server.</h3>
-        <p class="note mt-8">WellLoop uses <b>single-file mode</b>: one person's daily aggregates fit in memory, and one file is portable, inspectable, easy to back up and easy to delete.</p>
-        <div class="stats mt-12">
-          <div class="stat"><div class="value">${state.health ? state.health.nodes : "—"}</div><div class="label">nodes</div></div>
-          <div class="stat"><div class="value">${state.health ? state.health.relationships : "—"}</div><div class="label">relationships</div></div>
-          <div class="stat"><div class="value">${labels.length}</div><div class="label">labels</div></div>
-          <div class="stat"><div class="value">${rels.length}</div><div class="label">relationship types</div></div>
+      <div class="head">
+        <div>
+          <div class="eyebrow">Connected context</div>
+          <h1>The graph underneath.</h1>
+          <p class="sub">One local Relate store holds the daily context, the experiment lifecycle and the evidence chain.</p>
         </div>
-        <p class="note mt-8"><code>${esc(state.health ? state.health.db : "examples/demo.rl")}</code> · Relate ${esc(state.health ? state.health.relate : "")}</p>
+        <button class="btn" type="button" data-go="graph">Open the graph →</button>
       </div>
 
-      <div class="card">
-        <div class="row between">
-          <div class="eyebrow">Node labels</div>
-          <span class="badge teal">${labels.reduce((sum, row) => sum + row.count, 0)} nodes</span>
+      <div class="relate-grid">
+        <div class="card accent">
+          <div class="cardhead"><div><h3>One file. No server.</h3><p>Single-file mode</p></div><span class="pill derived">Relate ${esc(state.health?.relate || "")}</span></div>
+          <p class="note">One person's daily aggregates fit in memory. One file is portable, inspectable, easy to back up and easy to delete.</p>
+          <div class="metrics mt-12" style="grid-template-columns:1fr 1fr">
+            <div class="metric"><div class="metrichead">Nodes</div><div class="value">${state.health ? state.health.nodes : "—"}</div></div>
+            <div class="metric"><div class="metrichead">Relationships</div><div class="value">${state.health ? state.health.relationships : "—"}</div></div>
+            <div class="metric"><div class="metrichead">Labels</div><div class="value">${labels.length}</div></div>
+            <div class="metric"><div class="metrichead">Relationship types</div><div class="value">${rels.length}</div></div>
+          </div>
+          <p class="note mt-12"><code>${esc(dbLabel(state.health ? state.health.db : "examples/demo.rl"))}</code></p>
         </div>
-        <table>
-          <thead><tr><th>Label</th><th>Nodes</th><th></th></tr></thead>
-          <tbody>
-            ${labels
-              .map(
-                (row) => `<tr><td>${esc(row.label)}</td><td>${row.count}</td><td><span class="badge">${esc(
-                  groupFor(row.label)
-                )}</span></td></tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </div>
 
-      <div class="card">
-        <div class="row between">
-          <div class="eyebrow">Relationship types</div>
-          <span class="badge teal">${rels.reduce((sum, [, count]) => sum + count, 0)} edges</span>
+        <div class="card">
+          <div class="cardhead"><div><h3>Node labels</h3><p>What the graph is made of</p></div><span class="badge teal">${labels.reduce((sum, row) => sum + row.count, 0)} nodes</span></div>
+          <table>
+            <thead><tr><th>Label</th><th>Nodes</th></tr></thead>
+            <tbody>${labels.map((row) => `<tr><td>${esc(row.label)}</td><td>${row.count}</td></tr>`).join("")}</tbody>
+          </table>
         </div>
-        <table>
-          <thead><tr><th>Type</th><th>Count</th></tr></thead>
-          <tbody>
-            ${rels.map(([type, count]) => `<tr><td>${esc(type)}</td><td>${count}</td></tr>`).join("")}
-          </tbody>
-        </table>
-      </div>
 
-      <div class="card">
-        <div class="eyebrow">The temporal rule</div>
-        <p class="note mt-8">A sleep session belongs to the <b>wake-up day</b>, so “caffeine today → sleep tonight → energy tomorrow” is a real path:</p>
-        <p class="note mt-8"><code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code></p>
-        <p class="note mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code>.</p>
-      </div>
-
-      <div class="card">
-        <div class="row between">
-          <div class="eyebrow">Property keys</div>
-          <span class="badge">${propertyKeys.size}</span>
+        <div class="card">
+          <div class="cardhead"><div><h3>Relationship types</h3><p>Edges that make this a graph</p></div><span class="badge teal">${rels.reduce((sum, [, count]) => sum + count, 0)} edges</span></div>
+          <table>
+            <thead><tr><th>Type</th><th>Count</th></tr></thead>
+            <tbody>${rels.map(([type, count]) => `<tr><td>${esc(type)}</td><td>${count}</td></tr>`).join("")}</tbody>
+          </table>
         </div>
-        <p class="note mt-8">${Array.from(propertyKeys).sort().map((key) => `<code>${esc(key)}</code>`).join(" ")}</p>
+
+        <div class="card">
+          <div class="cardhead"><div><h3>The temporal rule</h3><p>Why next-day questions work</p></div></div>
+          <p class="note">A sleep session belongs to the <b>wake-up day</b>, so “caffeine today → sleep tonight → energy tomorrow” is a real path.</p>
+          <p class="note mt-8"><code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code></p>
+          <p class="note mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code>.</p>
+          <div class="eyebrow mt-16">Property keys · ${propertyKeys.size}</div>
+          <p class="note mt-8">${Array.from(propertyKeys).sort().map((key) => `<code>${esc(key)}</code>`).join(" ")}</p>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="eyebrow">Query it yourself</div>
-        <p class="note mt-8">Every number in the app comes from this store. Open the console for read-only Cypher, or run the CLI:</p>
-        <pre class="query-cypher mt-8">relate query --database examples/demo.rl --read-only --mode table \
-  "MATCH (n) RETURN labels(n)[0] AS label, count(*) AS nodes ORDER BY nodes DESC"</pre>
-        <button class="btn accent small mt-12" id="open-console" type="button">Open Relate console</button>
+      <div class="card console-card">
+        <div class="console-head">
+          <div>
+            <div class="eyebrow">Relate console</div>
+            <h3>Query the graph.</h3>
+            <p>Read-only Cypher presets against the same <code>examples/demo.rl</code> file.</p>
+          </div>
+        </div>
+        <div class="console-body">
+          <div id="relate-queries" class="query-list"></div>
+          <div class="query-output">
+            <pre id="relate-cypher" class="query-cypher"></pre>
+            <div id="relate-meta" class="query-meta"></div>
+            <div id="relate-table" class="query-table"></div>
+          </div>
+        </div>
       </div>`;
 
-    $("#open-console").addEventListener("click", () => toggleConsole(true));
-  }
-
-  function groupFor(label) {
-    const map = {
-      Person: "days",
-      Day: "days",
-      SleepSession: "sleep",
-      HabitEvent: "habits",
-      ActivitySession: "habits",
-      MoodEntry: "energy",
-      CheckIn: "check-ins",
-      Experiment: "experiments",
-      ExperimentPhase: "experiments",
-      AnalysisPlan: "experiments",
-      ExperimentResult: "experiments",
-      EvidenceWindow: "evidence",
-      Insight: "evidence",
-      Hypothesis: "evidence",
-      Confounder: "context",
-      CoverageWindow: "context",
-      DataSource: "provenance",
-      ImportRun: "provenance",
-    };
-    return map[label] || "other";
-  }
-
-  /* ---------------- Relate console ---------------- */
-
-  function toggleConsole(force) {
-    const consoleEl = $("#console");
-    const open = typeof force === "boolean" ? force : consoleEl.hidden;
-    consoleEl.hidden = !open;
-    if (open) {
-      renderQueryList();
-      if (!state.activeQuery && state.queries.length) runQuery(state.queries[0].id);
+    renderQueryList();
+    bindGo(root);
+    if (!state.activeQuery && state.queries.length) {
+      runQuery(state.queries[0].id);
     }
   }
 
   function renderQueryList() {
-    const list = $("#query-list");
+    const list = $("#relate-queries");
+    if (!list) return;
     list.innerHTML = state.queries
       .map(
         (query) => `
@@ -948,9 +1195,10 @@
   async function runQuery(id) {
     state.activeQuery = id;
     renderQueryList();
-    const cypher = $("#query-cypher");
-    const meta = $("#query-meta");
-    const table = $("#query-table");
+    const cypher = $("#relate-cypher");
+    const meta = $("#relate-meta");
+    const table = $("#relate-table");
+    if (!cypher) return;
     cypher.textContent = "-- running…";
     meta.textContent = "";
     table.innerHTML = "";
@@ -969,20 +1217,18 @@
       };
       table.innerHTML = `<table>
         <thead><tr>${result.columns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead>
-        <tbody>
-          ${result.rows
-            .map(
-              (row) =>
-                `<tr>${result.columns
-                  .map((column) => {
-                    const text = value(row[column]);
-                    const short = text.length > 120 ? text.slice(0, 117) + "…" : text;
-                    return `<td title="${esc(text)}">${esc(short)}</td>`;
-                  })
-                  .join("")}</tr>`
-            )
-            .join("")}
-        </tbody>
+        <tbody>${result.rows
+          .map(
+            (row) =>
+              `<tr>${result.columns
+                .map((column) => {
+                  const text = value(row[column]);
+                  const short = text.length > 120 ? text.slice(0, 117) + "…" : text;
+                  return `<td title="${esc(text)}">${esc(short)}</td>`;
+                })
+                .join("")}</tr>`
+          )
+          .join("")}</tbody>
       </table>`;
     } catch (error) {
       cypher.textContent = "-- query failed";
@@ -1024,9 +1270,9 @@
     }
 
     if (!state.selectedId) {
-      const withResult = experiments.find((e) => e.result);
-      const active = experiments.find((e) =>
-        ["baseline_in_progress", "intervention_in_progress"].includes(e.status)
+      const withResult = experiments.find((exp) => exp.result);
+      const active = experiments.find((exp) =>
+        ["baseline_in_progress", "intervention_in_progress"].includes(exp.status)
       );
       state.selectedId = (withResult || active || experiments[0] || {}).id || null;
     }
@@ -1038,24 +1284,30 @@
       }
     }
 
-    $("#store-meta").textContent = `${health.nodes} nodes · ${health.relationships} rels · Relate ${health.relate}`;
-    setBanner(`${health.person} · ${health.db.split("/").pop()}`);
+    $("#top-date").textContent = today ? `Today, ${fmtShortDate(today.date)}` : "Today";
+    $("#graph-sub").textContent = `${health.nodes} nodes · ${health.relationships} relationships · Relate ${health.relate} · one file`;
 
     buildSearchIndex();
-    showPanel(state.panel);
-    renderGraph();
+    renderToday();
+    renderEvidence();
+    renderExperiments();
+    renderRelate();
+    showPage(state.page);
   }
 
   async function init() {
     bindShell();
+    const hash = location.hash.replace("#", "");
+    if (["today", "evidence", "experiments", "graph", "relate"].includes(hash)) {
+      state.page = hash;
+    }
     try {
       await loadData();
     } catch (error) {
-      $("#graph-fallback").hidden = false;
-      $("#panel-body").innerHTML = `<div class="card"><h3>Could not load WellLoop</h3><p class="error">${esc(
+      $("#page-today").innerHTML = `<div class="card"><h3>Could not load WellLoop</h3><p class="error">${esc(
         error.message
       )}</p><p class="note">Run <code>make sample</code>, then reload.</p></div>`;
-      setBanner("API unavailable");
+      showPage("today");
     }
   }
 

@@ -85,14 +85,14 @@ Relate capabilities used:
 - Read-only MCP (`relate serve --mcp --read-only`) and a small domain tool
   surface in `wellloop/mcp/server.py`.
 - Single-file `.rl` persistence.
-- A full-screen graph view with a node inspector and label filters, plus a
-  read-only Cypher console with nine presets (`labels`, `relationships`,
-  `next-day`, `phase-comparison`, `evidence-lineage`, `confounders`,
-  `untested`, `fulltext`, `provenance`). The console shows the exact query,
-  the rows and the timing.
+- A calm dashboard (Today, Evidence, Experiments) plus a dedicated full-screen
+  Graph page with a node inspector and label filters, plus a read-only Cypher
+  console with nine presets (`labels`, `relationships`, `next-day`,
+  `phase-comparison`, `evidence-lineage`, `confounders`, `untested`, `fulltext`,
+  `provenance`). The console shows the exact query, the rows and the timing.
 
-The full-screen graph is generated from the same `/api/graph` query and the same
-store, so it cannot drift from the data.
+The graph page is generated from the same `/api/graph` query and the same store,
+so it cannot drift from the data.
 
 ## Try it
 
@@ -134,8 +134,8 @@ about 430 KB, 449 nodes and 1,063 relationships. Rebuild it with `make sample`.
 - One complete loop, not a collection of screens.
 - Every number has a path back to the days and observations behind it.
 - The evaluator can say **inconclusive**.
-- The same store powers the app, the CLI queries, the MCP tools, the full-screen
-  graph and the read-only query console.
+- The same store powers the app, the CLI queries, the MCP tools, the dedicated
+  graph page and the read-only query console.
 - A judge can see the graph with no install and no server.
 
 ## What we learned

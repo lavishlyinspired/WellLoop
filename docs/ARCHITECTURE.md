@@ -4,9 +4,9 @@
 
 ```text
 Browser
-  ├── full-screen 3D timeline (vendored 3d-force-graph)
-  ├── node inspector, search, label filters
-  ├── Today / Evidence / Experiments / Schema panels
+  ├── calm dashboard: Today / Evidence / Experiments / Relate
+  ├── dedicated full-screen Graph page (vendored 3d-force-graph)
+  ├── node inspector, search, label filters, group toggles
   ├── 2D SVG evidence timeline
   └── read-only Cypher console
         │

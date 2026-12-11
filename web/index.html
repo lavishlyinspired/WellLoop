@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>WellLoop — Personal Wellness Experiment OS</title>
+    <title>WellLoop — Personal Wellness Intelligence</title>
     <meta
       name="description"
       content="Connect sleep, habits and energy in one local Relate graph, then run and evaluate a measurable personal experiment."
@@ -11,137 +11,158 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div id="app">
-      <header class="topbar">
+    <div class="app">
+      <aside class="sidebar">
         <div class="brand">
-          <div class="mark" aria-hidden="true">W</div>
-          <div class="brand-copy">
-            <h1>WellLoop</h1>
-            <p>Personal wellness experiment OS</p>
+          <div class="logo" aria-hidden="true">W</div>
+          <div>
+            <strong>WellLoop</strong>
+            <small>Personal wellness intelligence</small>
           </div>
         </div>
 
-        <div class="search-wrap">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6" />
-            <path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-          </svg>
-          <input
-            id="graph-search"
-            type="search"
-            placeholder="Search days, habits, experiments…"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Search the graph"
-          />
-          <kbd>/</kbd>
-          <div id="search-results" class="search-results" hidden></div>
-        </div>
-
-        <div class="top-actions">
-          <span id="store-meta" class="store-meta"></span>
-          <button id="console-toggle" class="btn ghost" type="button">
-            <span class="console-dot"></span> Relate console
+        <div class="navlabel">Your space</div>
+        <nav class="nav" aria-label="Main">
+          <button type="button" data-page="today" class="active">
+            <span class="ico">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7" />
+                <path d="M12 2.6v2.2M12 19.2v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              </svg>
+            </span>
+            Today
           </button>
-          <button id="panel-toggle" class="btn icon" type="button" title="Toggle side panel" aria-label="Toggle side panel">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.5" />
-              <path d="M9 4.5v15" stroke="currentColor" stroke-width="1.5" />
-            </svg>
+          <button type="button" data-page="evidence">
+            <span class="ico">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 19.5V13M9.3 19.5V9M14.7 19.5V11M20 19.5V5.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+              </svg>
+            </span>
+            Evidence
           </button>
-        </div>
-      </header>
-
-      <div class="workspace">
-        <nav class="rail" aria-label="Views">
-          <button class="rail-btn active" data-panel="graph" type="button" title="Graph">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="6" cy="7" r="2.4" stroke="currentColor" stroke-width="1.5" />
-              <circle cx="18" cy="6" r="2.4" stroke="currentColor" stroke-width="1.5" />
-              <circle cx="13" cy="18" r="2.4" stroke="currentColor" stroke-width="1.5" />
-              <path d="M8.2 8.4l3.4 7.4M8 6.4l7.7-.3M16.6 8l-2.5 7.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-            </svg>
-            <span>Graph</span>
+          <button type="button" data-page="experiments">
+            <span class="ico">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M9 3.5h6M10 3.5v6.2L5.2 18a2.4 2.4 0 002.1 3.5h9.4a2.4 2.4 0 002.1-3.5L14 9.7V3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M7.4 15.5h9.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </span>
+            Experiments
           </button>
-          <button class="rail-btn" data-panel="today" type="button" title="Today">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6" />
-              <path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-            <span>Today</span>
+          <button type="button" data-page="graph">
+            <span class="ico">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="6" cy="7" r="2.5" stroke="currentColor" stroke-width="1.6" />
+                <circle cx="18" cy="6" r="2.5" stroke="currentColor" stroke-width="1.6" />
+                <circle cx="13" cy="18" r="2.5" stroke="currentColor" stroke-width="1.6" />
+                <path d="M8.2 8.4l3.4 7.4M8 6.4l7.7-.3M16.6 8l-2.5 7.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </span>
+            Graph
           </button>
-          <button class="rail-btn" data-panel="evidence" type="button" title="Evidence">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 19.5V13M9.3 19.5V9M14.7 19.5V11M20 19.5V5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-            <span>Evidence</span>
+          <button type="button" data-page="relate">
+            <span class="ico">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <ellipse cx="12" cy="5.8" rx="7" ry="2.8" stroke="currentColor" stroke-width="1.6" />
+                <path d="M5 5.8v12.4c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9V5.8M5 12c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9" stroke="currentColor" stroke-width="1.6" />
+              </svg>
+            </span>
+            Relate
           </button>
-          <button class="rail-btn" data-panel="experiment" type="button" title="Experiments">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M9 3.5h6M10 3.5v6.2L5.2 18a2.4 2.4 0 002.1 3.5h9.4a2.4 2.4 0 002.1-3.5L14 9.7V3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M7.4 15.5h9.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-            </svg>
-            <span>Experiments</span>
-          </button>
-          <button class="rail-btn" data-panel="schema" type="button" title="Schema">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <ellipse cx="12" cy="5.8" rx="7" ry="2.8" stroke="currentColor" stroke-width="1.5" />
-              <path d="M5 5.8v12.4c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9V5.8M5 12c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9" stroke="currentColor" stroke-width="1.5" />
-            </svg>
-            <span>Schema</span>
-          </button>
-          <div class="rail-spacer"></div>
-          <a class="rail-btn rail-link" href="https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html" target="_blank" rel="noreferrer" title="Open the static 3D export">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M14 4h6v6M20 4l-8.5 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M18 14.5V19a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 014 19V8a1.5 1.5 0 011.5-1.5H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-            <span>Static</span>
-          </a>
         </nav>
 
-        <main class="stage">
-          <div id="graph-root" class="graph-root"></div>
-          <div id="graph-fallback" class="graph-fallback" hidden>
-            <h2>Could not load the graph</h2>
-            <p class="note">Run <code>make sample</code>, then reload.</p>
+        <div class="navlabel">This demo</div>
+        <div class="side-privacy">
+          <span class="privacy-dot"></span>
+          <b>Local by design</b>
+          <p>Synthetic data · one Relate file · no cloud</p>
+        </div>
+
+        <div class="profile">
+          <div class="avatar">D</div>
+          <div>
+            <b>Demo person</b>
+            <small>Europe/Berlin</small>
           </div>
+        </div>
+      </aside>
 
-          <aside id="panel" class="panel" data-open="true" aria-label="Detail panel">
-            <div class="panel-head">
-              <div>
-                <div class="eyebrow" id="panel-eyebrow">Relate graph</div>
-                <h2 id="panel-title">Today</h2>
-              </div>
-              <button id="panel-close" class="icon-btn" type="button" title="Hide panel" aria-label="Hide panel">×</button>
+      <div class="main">
+        <header class="top">
+          <div class="crumb">
+            <span>Your space</span>
+            <b id="crumb">Today</b>
+          </div>
+          <div class="topright">
+            <div class="topdate" id="top-date">Today</div>
+            <div class="search">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7" />
+                <path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+              </svg>
+              <input id="graph-search" type="search" placeholder="Search days, habits, experiments…" autocomplete="off" spellcheck="false" aria-label="Search the graph" />
+              <kbd id="search-kbd">/</kbd>
+              <div id="search-results" class="search-results" hidden></div>
             </div>
-            <div id="panel-body" class="panel-body"></div>
-          </aside>
+            <button id="checkin-shortcut" class="btn" type="button">+ Check in</button>
+            <div class="avatar small">D</div>
+          </div>
+        </header>
 
-          <section id="console" class="console" hidden aria-label="Relate console">
-            <div class="console-head">
-              <div>
-                <div class="eyebrow">Relate console</div>
-                <h2>Read-only Cypher on <code>examples/demo.rl</code></h2>
-              </div>
-              <button id="console-close" class="icon-btn" type="button" aria-label="Close console">×</button>
+        <div class="wrap">
+          <section id="page-today" class="page active" aria-live="polite"></section>
+          <section id="page-evidence" class="page" aria-live="polite"></section>
+          <section id="page-experiments" class="page" aria-live="polite"></section>
+          <section id="page-relate" class="page" aria-live="polite"></section>
+        </div>
+
+        <section id="page-graph" class="page page-graph" aria-label="Graph">
+          <div id="graph-root" class="graph-root"></div>
+          <div class="graph-head">
+            <div>
+              <div class="eyebrow">Connected context</div>
+              <h2>Your wellness graph</h2>
+              <p id="graph-sub">90 days · one file · Relate</p>
             </div>
-            <div class="console-grid">
-              <div id="query-list" class="query-list"></div>
-              <div class="query-output">
-                <pre id="query-cypher" class="query-cypher"></pre>
-                <div id="query-meta" class="query-meta"></div>
-                <div id="query-table" class="query-table"></div>
-              </div>
+            <div class="graph-head-actions">
+              <button class="btn secondary small" type="button" data-go="relate">Query the graph</button>
             </div>
-          </section>
-        </main>
+          </div>
+        </section>
       </div>
 
-      <footer class="statusbar">
-        <span>Synthetic demo · single-file Relate store · no cloud</span>
-        <span id="footer-health"></span>
-      </footer>
+      <nav class="mobilebar" aria-label="Main">
+        <button type="button" data-page="today" class="active">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" /><path d="M12 3v2M12 19v2M5 5l1.5 1.5M17.5 17.5L19 19M3 12h2M19 12h2M5 19l1.5-1.5M17.5 6.5L19 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+          </span>
+          Today
+        </button>
+        <button type="button" data-page="evidence">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19V13M10 19V9M15 19V11M20 19V5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" /></svg>
+          </span>
+          Evidence
+        </button>
+        <button type="button" data-page="experiments">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4h6M10 4v6l-4.5 8a2.4 2.4 0 002.1 3.5h8.8a2.4 2.4 0 002.1-3.5L14 10V4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </span>
+          Experiments
+        </button>
+        <button type="button" data-page="graph">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="6" cy="7" r="2.4" stroke="currentColor" stroke-width="1.6" /><circle cx="18" cy="6" r="2.4" stroke="currentColor" stroke-width="1.6" /><circle cx="13" cy="18" r="2.4" stroke="currentColor" stroke-width="1.6" /><path d="M8 8l4 8M8.2 6.5l7.5-.3M16.5 8l-2.4 7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+          </span>
+          Graph
+        </button>
+        <button type="button" data-page="relate">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="6" rx="6.5" ry="2.5" stroke="currentColor" stroke-width="1.6" /><path d="M5.5 6v12c0 1.4 2.9 2.6 6.5 2.6s6.5-1.2 6.5-2.6V6" stroke="currentColor" stroke-width="1.6" /></svg>
+          </span>
+          Relate
+        </button>
+      </nav>
     </div>
 
     <script src="/graph.js"></script>

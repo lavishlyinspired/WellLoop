@@ -33,7 +33,8 @@ TEMPLATE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>WellLoop — 3D experiment graph</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #060b14; overflow: hidden; }
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    background: linear-gradient(160deg,#fbf9ff 0%,#f4effa 55%,#eef3ff 100%); }
   #graph { position: fixed; inset: 0; }
 </style>
 </head>
