@@ -16,7 +16,9 @@ make demo
 
 Open <http://127.0.0.1:8000>.
 
-No install at all? Open [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)
+No install at all? Open the live
+[demo](https://lavishlyinspired.github.io/WellLoop/) or
+[`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)
 straight from the repository. It is one self-contained file with the committed
 graph, the 3D library and the renderer inlined; double-click it and rotate the
 whole 90-day graph. Rebuild it with `make graph3d`.

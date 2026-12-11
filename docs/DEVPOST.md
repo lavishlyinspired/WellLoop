@@ -96,9 +96,11 @@ make setup
 make demo          # rebuild the synthetic store, then serve http://127.0.0.1:8000
 ```
 
-No install at all: open [`docs/demo/wellloop-3d.html`](demo/wellloop-3d.html) —
-one self-contained file with the committed graph, the 3D library and the
-renderer inlined. WebGL is the only requirement.
+No install at all: open the live
+[3D demo](https://lavishlyinspired.github.io/WellLoop/) or
+[`docs/demo/wellloop-3d.html`](demo/wellloop-3d.html) — one self-contained file
+with the committed graph, the 3D library and the renderer inlined. WebGL is the
+only requirement.
 
 Five-minute judge path, including copy-paste `relate query` commands:
 [`../START_HERE.md`](../START_HERE.md).

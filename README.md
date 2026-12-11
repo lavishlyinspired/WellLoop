@@ -11,9 +11,10 @@ and evaluates the result with the evidence path attached.
 Not a wearable dashboard. Not a medical device. Not a chatbot floating above
 your data.
 
-> **For judges — 1 minute.** Open [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)
-> in any browser: one self-contained file, no install, no server, just the
-> committed graph in 3D. Then `make setup && make demo` and open
+> **For judges — 1 minute.** Open the live 3D graph at
+> <https://lavishlyinspired.github.io/WellLoop/> (or the committed
+> [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)): one self-contained
+> file, no install, no server. Then `make setup && make demo` and open
 > <http://127.0.0.1:8000>. **5 minutes:** [`START_HERE.md`](START_HERE.md) has
 > copy-paste `relate query` commands against the committed store. A 90-second
 > walkthrough script is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md); the
@@ -62,9 +63,9 @@ change, and stores the result and its evidence path in the graph.
 |---|---|
 | ![Experiment studio: phases, adherence, result, confounders](docs/images/experiment.png) | ![3D experiment graph: date, outcome and phase](docs/images/static-3d.png) |
 
-The 3D image is a screenshot of
-[`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html), which opens with no
-install and no server.
+The 3D image is a screenshot of the
+[live 3D export](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html),
+which opens with no install and no server.
 
 ## What connects to what
 
@@ -139,7 +140,9 @@ Open <http://127.0.0.1:8000>.
 
 ### See the graph without installing anything
 
-Open [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html) directly in a
+Open the live page at
+<https://lavishlyinspired.github.io/WellLoop/> or
+[`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html) directly in a
 browser. It is one self-contained HTML file with the committed store's graph,
 the 3D library and the renderer inlined. WebGL is the only requirement.
 Rebuild it after changing the store with `make graph3d`.
@@ -244,6 +247,7 @@ wellloop/
 │   ├── DEMO_SCRIPT.md
 │   ├── DEVPOST.md
 │   ├── GRAPH_REPORT.md
+│   ├── index.html             # GitHub Pages redirect to the 3D export
 │   ├── demo/wellloop-3d.html
 │   └── images/
 ├── scripts/

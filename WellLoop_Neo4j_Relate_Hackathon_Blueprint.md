@@ -601,7 +601,10 @@ risk-hub layout would communicate the wrong product.
     `scripts/export_3d.py` writes
     `docs/demo/wellloop-3d.html`: one self-contained file with the library, the
     graph payload and the renderer inlined, so a judge can double-click it with
-    no server, no install and no network. WebGL is the only requirement.
+    no server, no install and no network. WebGL is the only requirement. The
+    page is published with GitHub Pages from `docs/`, so the live URL is
+    <https://lavishlyinspired.github.io/WellLoop/>; `docs/index.html` redirects
+    to it.
 -   Provide a **2D fallback** (timeline or force graph) for performance and
     accessibility. Cap the visible graph at roughly 1,000--2,000 nodes, disable
     physics after layout settles and load details on demand.
@@ -1602,6 +1605,7 @@ wellloop/
 │   ├── DEMO_SCRIPT.md
 │   ├── DEVPOST.md             # paste-ready submission text
 │   ├── GRAPH_REPORT.md
+│   ├── index.html             # GitHub Pages redirect to the 3D export
 │   ├── demo/wellloop-3d.html  # generated, self-contained, no server
 │   └── images/                # README screenshots
 └── tests/
