@@ -1,0 +1,11 @@
+date,sleep_onset_time,sleep_duration_min,sleep_quality,energy,mood,stress,habits,activity
+2026-12-11,23:05,435,6,6.0,6.8,4,evening walk:Evening walk@19:15,
+2026-12-12,23:40,410,5,5.4,6.2,6,afternoon caffeine:Espresso@14:20,
+2026-12-13,22:55,470,8,7.2,7.6,3,evening walk:Evening walk@19:05,
+2026-12-14,00:10,395,4,5.0,5.8,8,late screen:Screen after 22:00@22:40,
+2026-12-15,22:50,480,8,7.5,7.9,2,evening walk:Evening walk@19:30,
+2026-12-16,23:35,420,5,5.6,6.4,6,afternoon caffeine:Black tea@15:10,run:35
+2026-12-17,23:00,445,7,6.8,7.0,3,evening walk:Evening walk@19:20,
+2026-12-18,00:05,390,4,5.2,6.0,7,late screen:Screen after 22:00@22:55,
+2026-12-19,22:45,495,9,7.8,8.1,2,evening walk:Evening walk@18:55,
+2026-12-20,23:20,430,6,6.2,6.9,5,afternoon caffeine:Coffee@14:05,cycling:40

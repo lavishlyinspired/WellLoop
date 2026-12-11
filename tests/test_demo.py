@@ -83,6 +83,60 @@ def test_next_experiment_and_search(conn) -> None:
     assert all("label" in hit for hit in hits)
 
 
+def test_experiment_plan_compares_tested_and_open(conn) -> None:
+    plan = analytics.experiment_plan(conn, "demo-person")
+    caffeine = next(
+        item for item in plan["tested"] if item["experimentId"] == EXPERIMENT_CAFFEINE
+    )
+    assert caffeine["conclusive"] is True
+    assert caffeine["deltaOnsetMin"] < 0
+    assert plan["recommended"]["hypothesisId"] == "hyp-late-screen"
+    assert plan["recommended"]["design"]["primaryOutcome"] == "sleep_onset_min"
+    assert plan["summary"]
+
+
+def test_ask_runs_real_cypher(conn) -> None:
+    from wellloop import ask
+
+    result = ask.answer(
+        conn, "demo-person", "Which habits are connected to my sleep?", "habit_sleep"
+    )
+    assert result["intent"] == "habit_sleep"
+    assert result["queries"]
+    assert result["queries"][0]["cypher"].lstrip().startswith("MATCH")
+    assert result["queries"][0]["ms"] >= 0
+    assert any(row[0] == "afternoon caffeine" for row in result["table"]["rows"])
+    assert result["llm"]["used"] is False
+
+
+def test_ask_covers_every_intent(conn) -> None:
+    from wellloop import ask
+
+    for intent in ask.INTENTS:
+        result = ask.answer(conn, "demo-person", "show me", intent)
+        assert result["intent"] == intent, intent
+        assert result["answer"], intent
+        assert result["queries"], intent
+
+
+def test_csv_import_parser() -> None:
+    from wellloop.importing import parse_csv
+
+    days = parse_csv(
+        "date,sleep_onset_time,sleep_duration_min,energy,habits,activity\n"
+        "2026-12-11,23:05,435,6,evening walk:Evening walk@19:15,\n"
+        "2026-12-12,00:10,395,5,late screen:Screen after 22:00@22:40,run:35\n"
+    )
+    assert len(days) == 2
+    assert days[0]["sleep"]["onsetTime"] == "23:05"
+    assert days[0]["mood"]["energy"] == 6
+    assert days[0]["habits"][0]["type"] == "evening_walk"
+    assert days[0]["habits"][0]["time"] == "19:15"
+    assert days[1]["habits"][0]["type"] == "late_screen"
+    assert days[1]["activity"][0]["type"] == "run"
+    assert days[1]["activity"][0]["durationMin"] == 35
+
+
 def test_graph_payload(conn) -> None:
     payload = analytics.graph_payload(conn)
     assert payload["meta"]["nodeCount"] > 400
@@ -133,5 +187,19 @@ def test_api_smoke() -> None:
         assert labels["count"] >= 5
         assert any(row["label"] == "Day" for row in labels["rows"])
         assert labels["ms"] >= 0
+
+        plan = client.get("/api/next/plan").json()
+        assert plan["recommended"]["design"]["baselineDays"] > 0
+        suggestions = client.get("/api/ask/suggestions").json()
+        assert suggestions and all({"intent", "question"} <= set(item) for item in suggestions)
+        asked = client.post(
+            "/api/ask",
+            json={
+                "question": "Which habits are connected to my sleep?",
+                "intent": "habit_sleep",
+            },
+        )
+        assert asked.status_code == 200
+        assert asked.json()["queries"][0]["cypher"]
 
         assert client.get("/api/relate/query/not-a-query").status_code == 404

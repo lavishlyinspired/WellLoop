@@ -29,6 +29,9 @@ whole 90-day graph. Rebuild it with `make graph3d`.
 3. The **Experiments** page shows the stored experiment result:
    **41 minutes earlier sleep onset** during the intervention, adherence 88%,
    with confounders flagged.
+4. The **Relate** tab opens with **Ask the Graph**. Press *Which habits are
+   connected to my sleep?* to get the answer, the evidence table, the exact
+   Cypher and its timing.
 
 No account, no cloud, no server to configure. The graph is a file.
 
@@ -120,8 +123,12 @@ when the content is identical).
 5. Open **Graph** for the full-screen 3D timeline. Orbit, zoom and use **Top**.
    Click any node to open its properties and relationships; search for a day,
    habit or experiment.
-6. Open **Relate** and use the console to run the read-only Cypher presets
-   against the same `.rl` file and see the exact query, rows and timing.
+6. Open **Relate**. Press **Ask the Graph** and ask *What changed between
+   baseline and intervention?* — the answer, the exact Cypher and the timing
+   are all on screen. Then use the console to run the read-only presets against
+   the same `.rl` file.
+7. Open **Journal** to filter the same `Day` nodes by phase, habit or context
+   and expand a row into the day's detail.
 
 Optional assistant surfaces:
 
@@ -149,6 +156,7 @@ time. For a read-only snapshot beside a running app, clone the store first:
 | Confounders that touch a window | `Confounder → Day` and `Confounder → Phase` | `wellloop/seed.py` |
 | Missing data that is not zero | `CoverageWindow` nodes | `wellloop/seed.py` |
 | Fast lookup and search | constraints, indexes, full-text `SEARCH` | `wellloop/schema.cypher` |
+| Ask a question, get evidence | intent routing + real Cypher + Python statistics | `/api/ask`, `wellloop/ask.py` |
 | An AI can read, not rewrite | `relate serve --mcp --read-only` plus domain tools | `wellloop/mcp/server.py` |
 | A full-screen graph from the same truth | one `MATCH` returns nodes and edges | `/api/graph`, `web/graph3d.js` |
 | Query it live | whitelisted read-only Cypher presets, with rows and timing | `/api/relate/query/{id}`, `wellloop/relate_queries.py` |
@@ -182,8 +190,8 @@ asking us anything. A directory or in-memory store would add no value here.
 
 | Criterion | Where to look |
 |---|---|
-| Creativity | N-of-1 experiments as a graph, with a pre-registered analysis plan |
-| Relate and connected context | temporal traversal, evidence lineage, phase comparison, committed `.rl`, one-command demo |
+| Creativity | N-of-1 experiments as a graph, a pre-registered analysis plan, and **Ask the Graph** (six question intents over real traversals) |
+| Relate and connected context | **Ask the Graph** with exact Cypher and timing, temporal traversal, evidence lineage, phase comparison, committed `.rl`, inline graph highlight, one-command demo |
 | Functionality and completeness | question → evidence → experiment → evaluation works end to end |
 | Usefulness | a person who wants to learn from their own sleep, habits and energy |
 | Documentation and reproducibility | this file, `README.md`, `make demo`, seeded store, tests |

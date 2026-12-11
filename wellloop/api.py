@@ -14,7 +14,7 @@ from fastapi.responses import PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analytics, experiments, importing, pdf, relate_queries
+from . import analytics, ask, experiments, importing, pdf, relate_queries
 from .config import get_settings
 from .seed import build_demo
 from .store import Store
@@ -75,7 +75,13 @@ class ImportDayIn(BaseModel):
 class ImportIn(BaseModel):
     person: str | None = None
     displayName: str | None = None
-    days: list[ImportDayIn]
+    days: list[ImportDayIn] = Field(default_factory=list)
+    csv: str | None = None
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+    intent: str | None = None
 
 
 def _store() -> Store:
@@ -169,7 +175,7 @@ def experiment_markdown(value: dict, store_label: str) -> str:
     ]
     if result.get("ciLow") is not None and result.get("ciHigh") is not None:
         glance.append(
-            ("95% CI (sleep)", f"{_fmt(result.get('ciLow'))} to {_fmt(result.get('ciHigh'))} min")
+            ("Likely range (sleep)", f"{_fmt(result.get('ciLow'))} to {_fmt(result.get('ciHigh'))} min")
         )
     for label, val in glance:
         lines.append(f"| {label} | {val} |")
@@ -419,6 +425,27 @@ async def next_experiments() -> list[dict]:
     return analytics.what_to_test_next(_store()._conn, _person())
 
 
+@app.get("/api/next/plan")
+async def next_plan() -> dict:
+    return analytics.experiment_plan(_store()._conn, _person())
+
+
+@app.get("/api/ask/suggestions")
+async def ask_suggestions() -> list[dict]:
+    return ask.suggestions(_store()._conn, _person())
+
+
+@app.post("/api/ask")
+async def ask_graph(body: AskIn) -> dict:
+    return ask.answer(
+        _store()._conn,
+        _person(),
+        body.question,
+        body.intent,
+        settings=app.state.settings,
+    )
+
+
 @app.get("/api/search")
 async def search(q: str, limit: int = 10) -> list[dict]:
     return analytics.search_habits(_store()._conn, q, limit=limit)
@@ -433,10 +460,15 @@ async def semantic(q: str, limit: int = 8) -> list[dict]:
 async def import_data(body: ImportIn) -> dict:
     try:
         person_id = body.person or _person()
+        days = [day.model_dump() for day in body.days]
+        if not days and body.csv:
+            days = importing.parse_csv(body.csv)
+        if not days:
+            raise ValueError("Supply days as JSON or CSV.")
         return importing.import_days(
             _store()._conn,
             person_id,
-            [day.model_dump() for day in body.days],
+            days,
             display_name=body.displayName or "You",
         )
     except ValueError as exc:

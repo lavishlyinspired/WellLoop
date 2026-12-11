@@ -36,12 +36,20 @@ WellLoop answers one question end to end:
 Then it defines a 14-day baseline and a 20-day intervention, locks the analysis
 plan before the intervention, records daily adherence and confounders, and
 evaluates the change. In the seeded demo the stored result is **41 minutes
-earlier sleep onset**, 95% CI −67 to −15, **88% adherence**, with high stress,
-illness and late exercise flagged in the window. The evaluator is allowed to say
-**inconclusive** when the data cannot support a conclusion.
+earlier sleep onset**, likely range −67 to −15 minutes, **88% adherence**, with
+high stress, illness and late exercise flagged in the window. The evaluator is
+allowed to say **inconclusive** when the data cannot support a conclusion.
 
 The loop is: **understand → discover → experiment → evaluate → decide what to
 test next**.
+
+**Ask the Graph** makes the loop investigable. On the Relate page, a question
+such as *"Why was my sleep worse on 2026-12-07?"* is routed to real, read-only
+Cypher. You get a plain-language answer, evidence cards, the **exact query**,
+its row count and milliseconds, and a button that highlights the same nodes in
+the inline graph. Six intents cover one night, habit ↔ sleep, phase comparison,
+evidence lineage, confounders and the next experiment. No API key is required;
+an LLM, if configured, only rewrites the computed result.
 
 ## What connects to what
 
@@ -81,15 +89,24 @@ Relate capabilities used:
   lineage.
 - Uniqueness constraints and indexes for idempotent import.
 - A full-text index over habit labels and notes.
+- A 256-dimension vector index over habit text. The embedding is offline hashed
+  trigrams, not a pretrained model; the UI shows the cosine score and states
+  that limit.
+- `shortestPath` for “what connects these two?” and for the inline graph
+  highlight behind **Ask the Graph**.
+- CSV and JSON import into the same graph, with a bundled 10-day sample, so a
+  judge can bring their own days without preparing a file.
 - Transactions for atomic-style sample rebuilds (one process owns the store).
 - Read-only MCP (`relate serve --mcp --read-only`) and a small domain tool
   surface in `wellloop/mcp/server.py`.
 - Single-file `.rl` persistence.
-- A calm dashboard (Today, Evidence, Experiments) plus a dedicated full-screen
-  Graph page with a node inspector and label filters, plus a read-only Cypher
-  console with nine presets (`labels`, `relationships`, `next-day`,
+- A calm dashboard (Today, Journal, Evidence, Experiments) plus a dedicated
+  full-screen Graph page with a node inspector and label filters, a read-only
+  Cypher console with nine presets (`labels`, `relationships`, `next-day`,
   `phase-comparison`, `evidence-lineage`, `confounders`, `untested`, `fulltext`,
-  `provenance`). The console shows the exact query, the rows and the timing.
+  `provenance`), an inline graph, semantic search and **Ask the Graph**. The
+  console shows the exact query, the rows and the timing; the Journal is a
+  dense, filterable table over the same `Day` nodes.
 
 The graph page is generated from the same `/api/graph` query and the same store,
 so it cannot drift from the data.
@@ -132,10 +149,12 @@ about 430 KB, 449 nodes and 1,063 relationships. Rebuild it with `make sample`.
 ## What we are proud of
 
 - One complete loop, not a collection of screens.
+- **Ask the Graph**: six questions, each with the answer, the exact Cypher, the
+  timing and the evidence highlighted in the graph.
 - Every number has a path back to the days and observations behind it.
 - The evaluator can say **inconclusive**.
 - The same store powers the app, the CLI queries, the MCP tools, the dedicated
-  graph page and the read-only query console.
+  graph page, the query console, the vector index and the 3D export.
 - A judge can see the graph with no install and no server.
 
 ## What we learned

@@ -671,11 +671,13 @@
       <div class="wl3d-dock-foot">Drag to orbit · scroll to zoom · click a node for detail</div>`;
     root.appendChild(dock);
 
-    // Embedded in the Relate page: no second "Relate" button and a compact dock.
+    // Embedded in the Relate page: no second "Relate" button, no floating chrome.
     if (options?.embedded) {
-      dock.classList.add("collapsed");
+      dock.style.display = "none";
       const relateButton = bar.querySelector('[data-action="relate"]');
       if (relateButton) relateButton.style.display = "none";
+      const layersButton = bar.querySelector('[data-action="layers"]');
+      if (layersButton) layersButton.style.display = "none";
     }
 
     const labelLayer = document.createElement("div");
@@ -948,6 +950,15 @@
       state.selectedId = id && byId.has(id) ? id : null;
       if (!graph) return;
       refreshColors();
+      updateLabels();
+      if (options?.embedded) {
+        popover.hidden = true;
+        popNodeId = null;
+        if (typeof options?.onAction === "function") {
+          options.onAction("node", state.selectedId);
+        }
+        return;
+      }
       if (state.selectedId) {
         const node = byId.get(state.selectedId);
         if (popNodeId !== node.__id) {
@@ -960,7 +971,6 @@
         popover.hidden = true;
         popNodeId = null;
       }
-      updateLabels();
     }
 
     function refreshColors() {
@@ -997,7 +1007,7 @@
           break;
         case "ExperimentResult":
           add("Onset change", p.deltaOnsetMin != null ? `${p.deltaOnsetMin > 0 ? "+" : ""}${fmt(p.deltaOnsetMin)} min` : null);
-          add("95% CI", p.ciLow != null ? `${fmt(p.ciLow)} … ${fmt(p.ciHigh)} min` : null);
+          add("Likely range", p.ciLow != null ? `${fmt(p.ciLow)} … ${fmt(p.ciHigh)} min` : null);
           add("Energy change", p.deltaEnergy != null ? `${p.deltaEnergy > 0 ? "+" : ""}${fmt(p.deltaEnergy, 1)}` : null);
           add("Adherence", p.adherenceRate != null ? `${Math.round(p.adherenceRate * 100)}%` : null);
           break;

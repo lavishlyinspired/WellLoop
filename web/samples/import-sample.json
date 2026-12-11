@@ -1,0 +1,75 @@
+{
+  "displayName": "Imported sample",
+  "days": [
+    {
+      "date": "2026-12-11",
+      "sleep": { "onsetTime": "23:05", "durationMin": 435, "quality": 6 },
+      "mood": { "energy": 6.0, "mood": 6.8, "stress": 4 },
+      "habits": [{ "type": "evening_walk", "label": "Evening walk", "time": "19:15" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-12",
+      "sleep": { "onsetTime": "23:40", "durationMin": 410, "quality": 5 },
+      "mood": { "energy": 5.4, "mood": 6.2, "stress": 6 },
+      "habits": [{ "type": "afternoon_caffeine", "label": "Espresso", "time": "14:20" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-13",
+      "sleep": { "onsetTime": "22:55", "durationMin": 470, "quality": 8 },
+      "mood": { "energy": 7.2, "mood": 7.6, "stress": 3 },
+      "habits": [{ "type": "evening_walk", "label": "Evening walk", "time": "19:05" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-14",
+      "sleep": { "onsetTime": "00:10", "durationMin": 395, "quality": 4 },
+      "mood": { "energy": 5.0, "mood": 5.8, "stress": 8 },
+      "habits": [{ "type": "late_screen", "label": "Screen after 22:00", "time": "22:40" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-15",
+      "sleep": { "onsetTime": "22:50", "durationMin": 480, "quality": 8 },
+      "mood": { "energy": 7.5, "mood": 7.9, "stress": 2 },
+      "habits": [{ "type": "evening_walk", "label": "Evening walk", "time": "19:30" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-16",
+      "sleep": { "onsetTime": "23:35", "durationMin": 420, "quality": 5 },
+      "mood": { "energy": 5.6, "mood": 6.4, "stress": 6 },
+      "habits": [{ "type": "afternoon_caffeine", "label": "Black tea", "time": "15:10" }],
+      "activity": [{ "type": "run", "durationMin": 35 }]
+    },
+    {
+      "date": "2026-12-17",
+      "sleep": { "onsetTime": "23:00", "durationMin": 445, "quality": 7 },
+      "mood": { "energy": 6.8, "mood": 7.0, "stress": 3 },
+      "habits": [{ "type": "evening_walk", "label": "Evening walk", "time": "19:20" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-18",
+      "sleep": { "onsetTime": "00:05", "durationMin": 390, "quality": 4 },
+      "mood": { "energy": 5.2, "mood": 6.0, "stress": 7 },
+      "habits": [{ "type": "late_screen", "label": "Screen after 22:00", "time": "22:55" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-19",
+      "sleep": { "onsetTime": "22:45", "durationMin": 495, "quality": 9 },
+      "mood": { "energy": 7.8, "mood": 8.1, "stress": 2 },
+      "habits": [{ "type": "evening_walk", "label": "Evening walk", "time": "18:55" }],
+      "activity": []
+    },
+    {
+      "date": "2026-12-20",
+      "sleep": { "onsetTime": "23:20", "durationMin": 430, "quality": 6 },
+      "mood": { "energy": 6.2, "mood": 6.9, "stress": 5 },
+      "habits": [{ "type": "afternoon_caffeine", "label": "Coffee", "time": "14:05" }],
+      "activity": [{ "type": "cycling", "durationMin": 40 }]
+    }
+  ]
+}

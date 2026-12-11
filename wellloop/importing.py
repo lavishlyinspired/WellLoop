@@ -7,6 +7,9 @@ and the seeded demo stay in one graph and one timeline.
 """
 from __future__ import annotations
 
+import csv
+import io
+import re
 from datetime import date, timedelta
 
 import relate
@@ -27,6 +30,117 @@ def onset_min(onset_time: str) -> int:
 
 def _embed(habit: dict) -> list[float]:
     return embed_text(habit_text(habit))
+
+
+HABIT_TYPES = {
+    "coffee": "afternoon_caffeine",
+    "espresso": "afternoon_caffeine",
+    "black tea": "afternoon_caffeine",
+    "tea": "afternoon_caffeine",
+    "afternoon caffeine": "afternoon_caffeine",
+    "morning caffeine": "morning_caffeine",
+    "evening walk": "evening_walk",
+    "walk": "evening_walk",
+    "screen": "late_screen",
+    "screen after 22:00": "late_screen",
+    "late screen": "late_screen",
+}
+
+
+def _slug(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
+
+
+def _number(value) -> float | int | None:
+    if value is None or str(value).strip() == "":
+        return None
+    number = float(str(value).strip())
+    return int(number) if number.is_integer() else number
+
+
+def _habit(value: str) -> dict:
+    """Accept `type`, `Label`, or `type:Label`; a leading `@` sets the time."""
+    text = str(value or "").strip()
+    if not text:
+        return {}
+    time = None
+    if "@" in text:
+        text, time = text.rsplit("@", 1)
+        text = text.strip()
+    if ":" in text:
+        kind, label = (part.strip() for part in text.split(":", 1))
+    else:
+        label = text
+        kind = HABIT_TYPES.get(text.lower()) or text
+    kind = HABIT_TYPES.get(kind.lower()) or _slug(kind)
+    return {"type": kind, "label": label or kind.replace("_", " ").title(), "time": time}
+
+
+def _activity(value: str) -> dict:
+    text = str(value or "").strip()
+    if not text:
+        return {}
+    duration = None
+    if ":" in text:
+        text, raw = (part.strip() for part in text.split(":", 1))
+        try:
+            duration = _number(raw)
+        except ValueError:
+            duration = None
+    return {"type": _slug(text) or "activity", "durationMin": duration}
+
+
+def parse_csv(text: str) -> list[dict]:
+    """Turn a flat daily CSV into the same day rows the JSON importer takes.
+
+    Required column: ``date``. Optional: ``sleep_onset_time``,
+    ``sleep_duration_min``, ``sleep_quality``, ``energy``, ``mood``, ``stress``,
+    ``habits`` and ``activity``. Habits and activity are separated by `;`, and a
+    habit may be ``type:Label@HH:MM``.
+    """
+    reader = csv.DictReader(io.StringIO(text))
+    days: list[dict] = []
+    for raw in reader:
+        if not raw:
+            continue
+        row = {
+            (key or "").strip().lower(): (value or "").strip()
+            for key, value in raw.items()
+        }
+        day_date = row.get("date", "")
+        if not day_date:
+            continue
+        try:
+            date.fromisoformat(day_date)
+        except ValueError as exc:
+            raise ValueError(f"Bad date in CSV: {day_date}") from exc
+        sleep = {}
+        if row.get("sleep_onset_time"):
+            sleep["onsetTime"] = row["sleep_onset_time"]
+        if row.get("sleep_duration_min"):
+            sleep["durationMin"] = _number(row["sleep_duration_min"])
+        if row.get("sleep_quality"):
+            sleep["quality"] = _number(row["sleep_quality"])
+        mood = {}
+        for key in ("energy", "mood", "stress"):
+            if row.get(key):
+                mood[key] = _number(row[key])
+        habits = [item for item in (_habit(part) for part in row.get("habits", "").split(";")) if item]
+        activity = [
+            item for item in (_activity(part) for part in row.get("activity", "").split(";")) if item
+        ]
+        days.append(
+            {
+                "date": day_date,
+                "sleep": sleep or None,
+                "mood": mood or None,
+                "habits": habits,
+                "activity": activity,
+            }
+        )
+    if not days:
+        raise ValueError("No rows with a date were found in the CSV.")
+    return days
 
 
 def import_days(
@@ -66,7 +180,7 @@ def import_days(
             },
         )
         conn.execute(
-            "MATCH (p:Person {id: $pid}) MERGE (p)-[:HAS_DAY]->(d:Day {id: $id})",
+            "MATCH (p:Person {id: $pid}), (d:Day {id: $id}) MERGE (p)-[:HAS_DAY]->(d)",
             {"pid": person_id, "id": day_id},
         )
 

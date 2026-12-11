@@ -595,14 +595,14 @@ def evaluate_experiment(
         status = "evaluated"
     else:
         status = "inconclusive"
-        reasons.append("the 95% interval includes no change")
+        reasons.append("the likely range includes no change")
 
     if status == "evaluated" and delta_onset is not None:
         direction = "earlier" if delta_onset < 0 else "later"
         summary = (
             f"Sleep onset moved {abs(delta_onset):.0f} minutes {direction} during the intervention "
-            f"(baseline {baseline['meanOnset']:.0f} min after 22:00, intervention "
-            f"{intervention['meanOnset']:.0f} min; 95% CI {ci_onset[0]:.0f} to {ci_onset[1]:.0f}). "
+            f"(from {baseline['meanOnset']:.0f} minutes after 10 PM to "
+            f"{intervention['meanOnset']:.0f}; likely range {ci_onset[0]:.0f} to {ci_onset[1]:.0f}). "
             f"Next-day energy changed by {delta_energy:+.1f} points. Adherence was {adherence_rate:.0%}."
         )
         if confounders:
@@ -810,6 +810,161 @@ def what_to_test_next(conn: relate.Connection, person_id: str) -> list[dict]:
     return out
 
 
+def _design_for(statement: str) -> dict:
+    """A small, honest default design derived from the hypothesis wording."""
+    lowered = (statement or "").lower()
+    if "screen" in lowered:
+        behaviour = "No screens after 22:00"
+    elif "walk" in lowered:
+        behaviour = "Walk for 20-40 minutes after 19:00"
+    elif "caffeine" in lowered:
+        behaviour = "No caffeine after 14:00"
+    else:
+        behaviour = statement
+    return {
+        "baselineDays": 7,
+        "interventionDays": 14,
+        "behaviour": behaviour,
+        "primaryOutcome": "sleep_onset_min",
+        "secondaryOutcome": "energy",
+    }
+
+
+def experiment_plan(conn: relate.Connection, person_id: str) -> dict:
+    """Compare what has already been tested with what is still open.
+
+    This is the experiment-level counterpart to ``what_to_test_next``: it keeps
+    the tested hypotheses (and their stored results) next to the untested ones,
+    so a recommendation can say *why* it is next rather than only *what* it is.
+    """
+    rows = _rows(
+        conn,
+        """
+        MATCH (p:Person {id: $pid})-[:HAS_HYPOTHESIS]->(h:Hypothesis)
+        OPTIONAL MATCH (e:Experiment)-[:TESTS]->(h)
+        OPTIONAL MATCH (e)-[:HAS_RESULT]->(r:ExperimentResult)
+        RETURN h.id AS hypothesisId, h.statement AS statement,
+               h.status AS hypothesisStatus, h.createdAt AS createdAt,
+               e.id AS experimentId, e.name AS experimentName,
+               e.status AS experimentStatus, r.status AS resultStatus,
+               r.deltaOnsetMin AS deltaOnsetMin, r.deltaEnergy AS deltaEnergy,
+               r.ciLow AS ciLow, r.ciHigh AS ciHigh,
+               r.adherenceRate AS adherenceRate
+        ORDER BY h.createdAt
+        """,
+        {"pid": person_id},
+    )
+
+    hypotheses: dict[str, dict] = {}
+    for row in rows:
+        item = hypotheses.setdefault(
+            row["hypothesisId"],
+            {
+                "hypothesisId": row["hypothesisId"],
+                "statement": row["statement"],
+                "hypothesisStatus": row["hypothesisStatus"],
+                "createdAt": row["createdAt"],
+                "experiments": [],
+            },
+        )
+        if not row["experimentId"]:
+            continue
+        if any(exp["id"] == row["experimentId"] for exp in item["experiments"]):
+            continue
+        item["experiments"].append(
+            {
+                "id": row["experimentId"],
+                "name": row["experimentName"],
+                "status": row["experimentStatus"],
+                "result": {
+                    "status": row["resultStatus"],
+                    "deltaOnsetMin": row["deltaOnsetMin"],
+                    "deltaEnergy": row["deltaEnergy"],
+                    "ciLow": row["ciLow"],
+                    "ciHigh": row["ciHigh"],
+                    "adherenceRate": row["adherenceRate"],
+                }
+                if row["resultStatus"]
+                else None,
+            }
+        )
+
+    tested: list[dict] = []
+    for item in hypotheses.values():
+        if not item["experiments"]:
+            continue
+        for exp in item["experiments"]:
+            result = exp["result"] or {}
+            ci_low = result.get("ciLow")
+            ci_high = result.get("ciHigh")
+            conclusive = None
+            if ci_low is not None and ci_high is not None:
+                conclusive = not (ci_low <= 0 <= ci_high)
+            parts = []
+            delta = result.get("deltaOnsetMin")
+            if delta is not None:
+                parts.append(
+                    f"Sleep onset moved {abs(round(delta))} min "
+                    f"{'earlier' if delta < 0 else 'later'}"
+                )
+            if ci_low is not None and ci_high is not None:
+                parts.append(f"likely range {round(ci_low)} to {round(ci_high)} min")
+            if result.get("deltaEnergy") is not None:
+                parts.append(f"next-day energy {result['deltaEnergy']:+.1f} points")
+            if result.get("adherenceRate") is not None:
+                parts.append(f"adherence {round(result['adherenceRate'] * 100)}%")
+            tested.append(
+                {
+                    "hypothesisId": item["hypothesisId"],
+                    "statement": item["statement"],
+                    "hypothesisStatus": item["hypothesisStatus"],
+                    "experimentId": exp["id"],
+                    "experimentName": exp["name"],
+                    "experimentStatus": exp["status"],
+                    "resultStatus": result.get("status"),
+                    "deltaOnsetMin": delta,
+                    "deltaEnergy": result.get("deltaEnergy"),
+                    "ciLow": ci_low,
+                    "ciHigh": ci_high,
+                    "adherenceRate": result.get("adherenceRate"),
+                    "conclusive": conclusive,
+                    "conclusion": (
+                        "; ".join(parts)
+                        if parts
+                        else "An experiment is attached, but no result is stored yet."
+                    ),
+                }
+            )
+
+    untested = what_to_test_next(conn, person_id)
+    recommended = None
+    if untested:
+        top = untested[0]
+        recommended = {
+            "hypothesisId": top["id"],
+            "statement": top["statement"],
+            "reasons": top.get("reasons") or [],
+            "design": _design_for(top["statement"]),
+        }
+
+    with_result = sum(1 for item in tested if item["resultStatus"])
+    running = sum(1 for item in tested if not item["resultStatus"])
+    tested_word = "hypothesis" if len(tested) == 1 else "hypotheses"
+    tested_verb = "has" if len(tested) == 1 else "have"
+    untested_word = "hypothesis remains" if len(untested) == 1 else "hypotheses remain"
+    summary = (
+        f"{len(tested)} {tested_word} {tested_verb} an experiment: "
+        f"{with_result} with a stored result and {running} still running. "
+        f"{len(untested)} {untested_word} untested."
+    )
+    return {
+        "summary": summary,
+        "tested": tested,
+        "untested": untested,
+        "recommended": recommended,
+    }
+
+
 def experiments_summary(conn: relate.Connection, person_id: str) -> list[dict]:
     rows = _rows(
         conn,
@@ -976,6 +1131,7 @@ def evidence_path(conn: relate.Connection, insight_id: str) -> dict | None:
         OPTIONAL MATCH (d)-[:HAS_HABIT]->(h:HabitEvent)
         OPTIONAL MATCH (d)-[:NEXT_DAY]->(:Day)-[:HAS_SLEEP]->(ns:SleepSession)
         OPTIONAL MATCH (d)-[:NEXT_DAY]->(:Day)-[:HAS_MOOD]->(nm:MoodEntry)
+        OPTIONAL MATCH (cf:Confounder)-[:OCCURS_ON]->(d)
         RETURN i.id AS insightId, i.summary AS summary, i.claimType AS claimType,
                w.id AS windowId, w.startDate AS startDate, w.endDate AS endDate,
                w.sampleSize AS sampleSize,
@@ -984,7 +1140,8 @@ def evidence_path(conn: relate.Connection, insight_id: str) -> dict | None:
                m.energy AS energy, m.stress AS stress,
                ns.onsetMin AS nextOnsetMin, nm.energy AS nextEnergy,
                collect(DISTINCT h.label) AS habits,
-               collect(DISTINCT h.type) AS habitTypes
+               collect(DISTINCT h.type) AS habitTypes,
+               collect(DISTINCT cf.label) AS confounders
         ORDER BY d.dayIndex
         """,
         {"iid": insight_id},
@@ -993,6 +1150,7 @@ def evidence_path(conn: relate.Connection, insight_id: str) -> dict | None:
         return None
     for row in rows:
         row["habits"] = [h for h in row.get("habits", []) if h]
+        row["confounders"] = [c for c in row.get("confounders", []) if c]
         row["caffeine"] = "afternoon_caffeine" in (row.get("habitTypes") or [])
     return {
         "insightId": rows[0]["insightId"],
@@ -1133,6 +1291,24 @@ def semantic_search(conn: relate.Connection, q: str, limit: int = 8) -> list[dic
         unique.append(row)
         if len(unique) >= limit:
             break
+    # Attach the outcome each habit type is actually connected to. The night
+    # after a habit belongs to the next Day, so the traversal says NEXT_DAY.
+    try:
+        stats_rows = _rows(
+            conn,
+            """
+            MATCH (d:Day)-[:HAS_HABIT]->(h:HabitEvent)
+            OPTIONAL MATCH (d)-[:NEXT_DAY]->(:Day)-[:HAS_SLEEP]->(s:SleepSession)
+            RETURN h.type AS type, count(DISTINCT d) AS days, avg(s.onsetMin) AS meanOnset
+            """,
+        )
+        stats = {row["type"]: row for row in stats_rows if row.get("type")}
+    except Exception:
+        stats = {}
+    for row in unique:
+        stat = stats.get(row.get("type")) or {}
+        row["outcomeDays"] = stat.get("days")
+        row["outcomeOnset"] = stat.get("meanOnset")
     return unique
 
 

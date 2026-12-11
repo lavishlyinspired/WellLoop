@@ -4,7 +4,8 @@
 
 ```text
 Browser
-  ├── calm dashboard: Today / Evidence / Experiments / Relate
+  ├── calm dashboard: Today / Journal / Evidence / Experiments / Relate
+  ├── Ask the Graph: question → Cypher → deterministic answer
   ├── dedicated full-screen Graph page (vendored 3d-force-graph)
   ├── node inspector, search, label filters, group toggles
   ├── 2D SVG evidence timeline
@@ -14,6 +15,7 @@ Browser
         ▼
 FastAPI (one process owns the store)
   ├── deterministic analytics + guardrails
+  ├── Ask the Graph intent routing and query execution
   ├── experiment lifecycle
   ├── graph payload for the views
   ├── whitelisted Relate query presets
@@ -44,7 +46,40 @@ be.
 3. The result is written back as `ExperimentResult`, `EvidenceWindow` and
    `Insight` nodes, with `DERIVED_FROM` / `CONTAINS` / `SUPPORTED_BY` edges.
 4. The API returns JSON; the web UI renders the same graph in 2D and 3D.
-5. The optional MCP server exposes the product's questions, not raw writes.
+5. `wellloop/ask.py` routes a question to curated Cypher, computes the answer
+   in Python, and returns the query text, rows and timing with the answer.
+6. The optional MCP server exposes the product's questions, not raw writes.
+
+## Ask the Graph
+
+`wellloop/ask.py` is deliberately small and deterministic:
+
+1. **Route.** Keyword/date routing (or an explicit `intent` from a suggested
+   question) selects one of six intents: one night, habit ↔ sleep, phase
+   comparison, evidence lineage, confounder check, next experiment.
+2. **Retrieve.** Each intent runs one to three parameterised, read-only Cypher
+   queries against the same store. The exact text is kept and returned.
+3. **Compute.** Python owns every mean, delta, count and baseline. It never
+   asks a model to calculate.
+4. **Answer.** A template turns those numbers into plain language and evidence
+   cards; the query text, row count and milliseconds accompany it.
+5. **Explain (optional).** If an LLM key is configured, the model receives only
+   the deterministic result JSON and returns a prose rewrite. It is displayed
+   separately and cannot replace the computed answer.
+
+Any new intent must run real Cypher, not a text search over a cached blob.
+
+## The vector index is honest
+
+`wellloop/text_embed.py` produces a 256-dimension vector from hashed character
+ trigrams of the habit label, type and notes. It is offline and deterministic:
+the same text gives the same vector on every machine, so the committed store
+is reproducible.
+
+It is **not** a pretrained semantic embedding. It matches shared wording
+("walk" and "evening walk" share trigrams), not arbitrary synonyms. The UI
+shows the cosine score, labels the card as a vector index, states the
+limitation, and links each hit to the nights and mean onset of that habit type.
 
 ## Temporal rule
 

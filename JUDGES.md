@@ -19,6 +19,10 @@ person). The repo is public, Apache-2.0, and tagged `relate` and
   properties and relationships; toggle Layers.
 - **The app:** run `make setup && make demo`, open
   <http://127.0.0.1:8000>, then go to **Relate**.
+  - **Ask the Graph:** press a suggested question (for example *Which habits
+    are connected to my sleep?*). You get a plain-language answer, evidence
+    cards, the exact Cypher, the row count and timing, and **Highlight in
+    graph**.
   - Run the presets **Node labels**, **Caffeine → next-day sleep** and
     **Evidence lineage**.
   - Click **Highlight in graph** and then a result row: the app dims the rest
@@ -51,9 +55,12 @@ relate query --database examples/demo.rl --read-only --mode table \
 ```bash
 relate query --database examples/demo.rl --read-only --mode table \
   "MATCH (e:Experiment {id:'exp-caffeine-2pm'})-[:HAS_PHASE]->(p:ExperimentPhase)
-         -[:INCLUDES_DAY]->(d:Day)-[:HAS_SLEEP]->(s:SleepSession)
-   RETURN p.type AS phase, count(s) AS nights, avg(s.onsetMin) AS meanOnset"
+         -[:INCLUDES_DAY]->(d:Day)-[:NEXT_DAY]->(:Day)-[:HAS_SLEEP]->(s:SleepSession)
+   RETURN p.type AS phase, count(DISTINCT d) AS days, avg(s.onsetMin) AS meanOnset"
 ```
+
+The **Ask the Graph** card in the app runs this same phase traversal, plus the
+following night's mood and the check-ins, and shows the exact text it ran.
 
 **3. Every number traceable.** An insight, its evidence window, and the days
 inside it:
@@ -94,24 +101,33 @@ relate serve --mcp stdio --database examples/demo.rl --read-only
 
 ## 15 minutes: the full experiment loop
 
-1. Open **Experiments** and press **New experiment** (a modal).
-2. Create a small test; the plan is locked before the data.
-3. Press **Daily check-in** on the experiment to record what happened.
-4. Press **Evaluate now**. The result card explains sleep, next-day energy,
+1. Open **Journal**: one dense row per `Day` node, filtered by phase, habit,
+   sleep/check-in/context, with an expandable detail row and **Open in graph**.
+2. Open **Experiments** and press **New experiment** (a modal).
+3. Create a small test; the plan is locked before the data.
+4. Press **Daily check-in** on the experiment to record what happened.
+5. Press **Evaluate now**. The result card explains sleep, next-day energy,
    adherence, other factors and an overall conclusion in plain language.
-5. Open the **Graph** page, click the **Insight** or **ExperimentResult** node,
+6. Open the **Graph** page, click the **Insight** or **ExperimentResult** node,
    then press **Evidence path** to highlight the claim's lineage.
-6. Open **Relate** to run the same traversals as Cypher, with rows and timing.
+7. Open **Relate**, press **Ask the Graph**, and ask *What should I test next?*
+   The answer compares the tested hypotheses with the open one and suggests a
+   design — and shows the Cypher behind it.
+8. Run the same traversals by hand in the console, with rows and timing.
+9. Press **Import** and then **Load the bundled 10-day sample**. The Journal,
+   Evidence and graph all update from the same store. To use your own data,
+   download the [CSV](web/samples/import-sample.csv) or
+   [JSON](web/import-template.json) template and import it.
 
 ## Where to look, per judging criterion
 
 | Criterion | Where to look |
 |---|---|
-| **Relate and connected context (30)** | **Relate** page: presets for labels, next-day sleep, phase comparison, evidence lineage, confounders, untested hypotheses, full-text search, provenance. Highlight results in the graph and click a row to open its node. The README's *Where Relate does the work* table names the code for each. |
-| Functionality and completeness (25) | The whole loop works: pattern → experiment → locked plan → check-ins → evaluation → evidence path. `make test` (8 tests) and `make verify` (content-reproducible store). |
-| Usefulness (20) | A person with weeks of sleep and habit data who wants to test one behaviour without becoming an analyst. The result is honest about sample size, missing days and confounders. |
+| **Relate and connected context (30)** | **Relate** page: **Ask the Graph** (answer + exact Cypher + timing + graph highlight), plus presets for labels, next-day sleep, phase comparison, evidence lineage, confounders, untested hypotheses, full-text search and provenance. The README's *Where Relate does the work* table names the code for each. |
+| Functionality and completeness (25) | The whole loop works: pattern → experiment → locked plan → check-ins → evaluation → evidence path, plus a filterable Journal, CSV/JSON import and a PDF/CSV/Markdown report. `make test` (12 tests) and `make verify` (content-reproducible store). |
+| Usefulness (20) | A person with weeks of sleep and habit data who wants to test one behaviour without becoming an analyst. The result is honest about sample size, missing days and confounders; CSV/JSON import brings their own days into the same graph. |
 | Documentation and reproducibility (15) | This page, the [README](README.md), [START_HERE.md](START_HERE.md), a committed `.rl` store, one-command setup, CI, and a zero-install 3D export. |
-| Creativity (10) | An N-of-1 experiment engine as a graph: the plan, phases, check-ins, result and evidence path are all nodes and edges, not rows in a table. |
+| Creativity (10) | An N-of-1 experiment engine as a graph, and **Ask the Graph**: six question intents that each run a real traversal and return their evidence. The plan, phases, check-ins, result and evidence path are all nodes and edges. |
 
 ## Honest limits
 

@@ -262,6 +262,16 @@
             <h3>Local by design</h3>
             <p>One embedded <code>.rl</code> file, read-only MCP for AI, no cloud and no auth in the demo. Synthetic person, real traversals.</p>
           </article>
+          <article class="feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10.5H9l-4.5 3.5v-3.5H4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></div>
+            <h3>Ask the Graph</h3>
+            <p>Six question intents run real Cypher and return a plain answer, the exact query, its rows, its timing and a graph highlight. An LLM is optional and only rewrites the result.</p>
+          </article>
+          <article class="feature">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></div>
+            <h3>Learn across experiments</h3>
+            <p>The graph compares tested hypotheses and stored results with the untested ones, then suggests the next design to run.</p>
+          </article>
         </div>
       </section>
 
@@ -275,7 +285,8 @@
         </div>
         <div class="gallery">
           <figure class="shot"><img src="images/today.png" alt="Today tab with sleep, habits and energy" loading="lazy" /><figcaption><b>Today</b> — sleep, habits, energy and data provenance.</figcaption></figure>
-          <figure class="shot"><img src="images/journal.png" alt="Journal feed with one card per day" loading="lazy" /><figcaption><b>Journal</b> — one card per Day node: sleep, energy, habits, check-ins, context.</figcaption></figure>
+          <figure class="shot"><img src="images/journal.png" alt="Journal as a dense filterable table" loading="lazy" /><figcaption><b>Journal</b> — one dense row per Day node, a facet rail, and expandable detail.</figcaption></figure>
+          <figure class="shot"><img src="images/ask.png" alt="Ask the Graph with the answer, evidence and exact Cypher" loading="lazy" /><figcaption><b>Ask the Graph</b> — question, evidence cards, exact Cypher and timing, then highlight in the graph.</figcaption></figure>
           <figure class="shot"><img src="images/evidence.png" alt="Evidence tab with association and evidence path" loading="lazy" /><figcaption><b>Evidence</b> — an association with its window, sample size and confounders.</figcaption></figure>
           <figure class="shot"><img src="images/experiment.png" alt="Experiment page with phases and result" loading="lazy" /><figcaption><b>Experiments</b> — phases, adherence, result and the days behind it.</figcaption></figure>
           <figure class="shot"><img src="images/console.png" alt="Relate Cypher console with live results" loading="lazy" /><figcaption><b>Relate console</b> — read-only Cypher presets with live rows and timing.</figcaption></figure>
@@ -305,7 +316,7 @@
           </div>
           <div class="step">
             <b>Run the app locally</b>
-            <p><code>make setup && make demo</code> then open <code>localhost:8000</code>. The Relate page shows the same file, the queries and their timing; each experiment previews and downloads a PDF report.</p>
+            <p><code>make setup && make demo</code> then open <code>localhost:8000</code>. Open <b>Relate</b> and press a suggested question in <b>Ask the Graph</b>: you get the answer, the exact Cypher, the timing and a graph highlight. Each experiment also previews and downloads a PDF report.</p>
           </div>
         </div>
 
@@ -319,11 +330,11 @@
           <table>
             <thead><tr><th>Criterion</th><th>How WellLoop answers it</th><th>Points</th></tr></thead>
             <tbody>
-              <tr><td>Relate &amp; connected context</td><td>Phase comparison, evidence lineage, temporal paths and “what to test next” are all traversals; judges run them in the console and the browser.</td><td class="pts">30</td></tr>
+              <tr><td>Relate &amp; connected context</td><td><b>Ask the Graph</b> (answer + exact Cypher + timing + graph highlight), phase comparison, evidence lineage, temporal paths and “what to test next” are all traversals; judges run them in the console and the browser.</td><td class="pts">30</td></tr>
               <tr><td>Functionality</td><td>Seeded store, experiments, evaluation, 3D graph, semantic search, shortest path, import/export.</td><td class="pts">25</td></tr>
               <tr><td>Usefulness</td><td>Answers a real question: does this habit move my sleep and energy, and how confident can I be?</td><td class="pts">20</td></tr>
               <tr><td>Documentation &amp; reproducibility</td><td>Public repo, committed <code>.rl</code>, one-command setup, <code>make verify</code> fingerprint, CI.</td><td class="pts">15</td></tr>
-              <tr><td>Creativity</td><td>A wellness app whose intelligence is a graph — evidence as a path, not a chart.</td><td class="pts">10</td></tr>
+              <tr><td>Creativity</td><td>A wellness app whose intelligence is a graph — evidence as a path, not a chart — and six natural-language investigations that each return their Cypher.</td><td class="pts">10</td></tr>
             </tbody>
           </table>
         </div>

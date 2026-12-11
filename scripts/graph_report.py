@@ -69,7 +69,7 @@ def main() -> None:
         f"- No-caffeine days: {pattern['n']['noCaffeineDays']} "
         f"({pattern['n']['onsetNoCaffeine']} with a sleep outcome)",
         f"- Onset difference: {pattern['deltaOnsetMin']:.1f} min "
-        f"(95% CI {pattern['ciOnset']['low']:.1f} to {pattern['ciOnset']['high']:.1f})",
+        f"(likely range {pattern['ciOnset']['low']:.1f} to {pattern['ciOnset']['high']:.1f})",
         f"- Energy difference: {pattern['deltaEnergy']:+.2f} points",
         "",
         "### The experiment it led to",

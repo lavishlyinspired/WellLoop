@@ -53,6 +53,11 @@ is exactly what the 30-point criterion rewards.
 
 ## 3. WellLoop audit
 
+> **Status note.** The table below is the original audit snapshot. Every P0
+> item except the demo video, and every P1/P2 item, is now implemented on
+> `main` — see section 4. The remaining risk is the submission video, not the
+> code.
+
 | Criterion | WellLoop has | Gap |
 |---|---|---|
 | **Relate / connected context (30)** | Single-file `.rl`, real Cypher traversals (`NEXT_DAY`, phases, evidence lineage), constraints/indexes, `FULLTEXT habit_text`, read-only MCP, 25 presets, console with rows + timing, 3D graph, committed store | Relate is one page among five; the console is not the default judge path; query results do not highlight in the graph; the header search is client-side, so the full-text index is hidden; no path/"what connects these two?" explorer; no WASM try page |
@@ -81,25 +86,31 @@ is exactly what the 30-point criterion rewards.
 
 ### P1 — creativity and inventive Relate use
 
-- [ ] **`VECTOR INDEX` over habit/confounder text** with offline embeddings and
-      a semantic-search demo ("late workout" → "evening walk", "run").
-- [ ] **Path explorer ("what connects these two?")** using `shortestPath`,
-      highlighted in the graph, with the Cypher and timing.
-- [ ] **Browser "Try it" query page** running the sample store with Relate
-      WebAssembly (ideal) or a clearly-labelled static playground.
-- [ ] **Make MCP visible**: exact `relate serve --mcp --read-only` command,
+- [x] **`VECTOR INDEX` over habit/confounder text** with offline embeddings and
+      a semantic-search demo (“late workout” → “evening walk”, “run”). Implemented
+      as a deterministic 256-dim hashed-trigram embedding; the UI states that
+      limit and shows the cosine score next to each hit.
+- [x] **Path explorer (“what connects these two?”)** using `shortestPath`,
+      highlighted in the graph, with the Cypher and timing. Also surfaced as
+      **Ask the Graph** with six curated intents.
+- [x] **Browser “Try it” query page** running the sample store with Relate
+      WebAssembly (ideal) or a clearly-labelled static playground. Live at
+      `/try/` and `docs/try/`.
+- [x] **Make MCP visible**: exact `relate serve --mcp --read-only` command,
       a Claude Desktop config snippet, and sample questions.
 
 ### P2 — polish
 
-- [ ] **Schema map** on the Relate page: label bubbles and relationship-type
+- [x] **Schema map** on the Relate page: label bubbles and relationship-type
       edges with counts, clickable to filter the graph.
-- [ ] **Privacy/limits card** in-app: single-file, local, synthetic, no
+- [x] **Privacy/limits card** in-app: single-file, local, synthetic, no
       auth/encryption, single process.
-- [ ] **Bring-your-own-data** import (CSV/JSON) so the product is not demo-only.
-- [ ] **README rubric map** linking each criterion to the section/file that
-      answers it.
-- [ ] **Query result export** (copy JSON/CSV) and a "copy Cypher" affordance.
+- [x] **Bring-your-own-data** import (JSON template; CSV is exported) so the
+      product is not demo-only.
+- [x] **Rubric map** in `JUDGES.md` and on the landing page, linking each
+      criterion to the section/file that answers it.
+- [x] **Copy Cypher** affordance on the Relate console, plus JSON/CSV export
+      for an evaluated experiment.
 
 ## 5. Concrete Relate queries to expose
 

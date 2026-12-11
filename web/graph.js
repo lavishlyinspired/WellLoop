@@ -148,6 +148,11 @@
     parts.push("</svg>");
 
     const pick = rows.filter((r) => r.caffeine).slice(-1)[0] || rows[rows.length - 1];
+    const latestDate = rows[rows.length - 1].date;
+    const outcomeText = (row, value, suffix = "") => {
+      if (value != null) return `${value}${suffix}`;
+      return row.date === latestDate ? "not complete yet" : "missing";
+    };
     const detailHtml = (r) => {
       const onset = onsetOf(r);
       const energy = energyOf(r);
@@ -156,8 +161,8 @@
           <span class="ev-chip ${r.caffeine ? "caf" : "nocaf"}">${r.caffeine ? "afternoon caffeine" : "no afternoon caffeine"}</span>
         </div>
         <div class="ev-detail-grid">
-          <div><span>Next-night onset</span><b>${onsetLabel(onset)}</b></div>
-          <div><span>Next-day energy</span><b>${energy == null ? "missing" : `${energy} / 10`}</b></div>
+          <div><span>Next-night onset</span><b>${onset == null ? esc(outcomeText(r, onset)) : onsetLabel(onset)}</b></div>
+          <div><span>Next-day energy</span><b>${energy == null ? esc(outcomeText(r, energy)) : `${energy} / 10`}</b></div>
           <div><span>Habits</span><b>${esc((r.habits || []).join(", ") || "—")}</b></div>
         </div>`;
     };
@@ -167,7 +172,7 @@
       <div class="ev-legend">
         <span><i class="ev-swatch caf"></i>caffeine day</span>
         <span><i class="ev-swatch nocaf"></i>no caffeine</span>
-        <span><i class="ev-swatch missing"></i>missing outcome</span>
+        <span><i class="ev-swatch missing"></i>missing / not yet</span>
         <span class="ev-legend-note">Hover a day to inspect it</span>
       </div>
       <div class="ev-detail">${detailHtml(pick)}</div>`;
@@ -192,7 +197,11 @@
     const showTip = (event, row) => {
       const onset = onsetOf(row);
       const energy = energyOf(row);
-      tip.innerHTML = `<b>${esc(fmtDate(row.date))}</b><span>${row.caffeine ? "afternoon caffeine" : "no caffeine"}</span><span>onset ${onsetLabel(onset)} · energy ${energy == null ? "missing" : energy}</span>`;
+      const onsetText = onset == null ? outcomeText(row, onset) : onsetLabel(onset);
+      const energyText = energy == null ? outcomeText(row, energy) : energy;
+      tip.innerHTML = `<b>${esc(fmtDate(row.date))}</b><span>${row.caffeine ? "afternoon caffeine" : "no caffeine"}</span><span>onset ${esc(
+        onsetText
+      )} · energy ${esc(String(energyText))}</span>`;
       tip.hidden = false;
       const rect = container.getBoundingClientRect();
       let left = event.clientX - rect.left + 14;
@@ -225,23 +234,132 @@
       container.innerHTML = '<p class="empty">No supporting records.</p>';
       return;
     }
-    const body = rows
-      .map((r) => {
-        const onset = onsetOf(r);
-        const energy = energyOf(r);
-        return `<tr>
-          <td>${esc(r.date)}</td>
-          <td>${r.caffeine ? '<span class="badge amber">caffeine</span>' : '<span class="badge teal">no caffeine</span>'}</td>
-          <td>${onset == null ? '<span class="badge red">missing</span>' : `${onset} min`}</td>
-          <td>${energy == null ? '<span class="badge red">missing</span>' : energy}</td>
-          <td>${esc((r.habits || []).join(", ") || "—")}</td>
-        </tr>`;
-      })
-      .join("");
-    container.innerHTML = `<table>
-      <thead><tr><th>Day</th><th>Caffeine</th><th>Next sleep onset</th><th>Next energy</th><th>Habits</th></tr></thead>
-      <tbody>${body}</tbody>
-    </table>`;
+    const latestDate = rows[0].date;
+    const statusOf = (row) => {
+      const onset = onsetOf(row);
+      const energy = energyOf(row);
+      if (onset != null && energy != null) return "complete";
+      if (row.date === latestDate) return "pending";
+      return "missing";
+    };
+    const filter = { q: "", caffeine: "all", status: "all", order: "newest" };
+
+    container.innerHTML = `
+      <div class="records-tools">
+        <label class="records-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.4 4.4" stroke-linecap="round"/></svg>
+          <input id="records-q" type="search" placeholder="Filter by date, habit or context…" autocomplete="off" />
+        </label>
+        <div class="records-seg" id="records-caffeine">
+          <button type="button" class="on" data-caffeine="all">All days</button>
+          <button type="button" data-caffeine="caffeine">Caffeine</button>
+          <button type="button" data-caffeine="none">No caffeine</button>
+        </div>
+        <div class="records-seg" id="records-status">
+          <button type="button" class="on" data-status="all">Any status</button>
+          <button type="button" data-status="complete">Complete</button>
+          <button type="button" data-status="missing">Missing</button>
+          <button type="button" data-status="pending">Not complete yet</button>
+        </div>
+        <button type="button" class="btn ghost small" id="records-order">Newest first ↓</button>
+        <span class="records-count" id="records-count"></span>
+      </div>
+      <div class="records-scroll">
+        <table>
+          <thead><tr><th>Day</th><th>Caffeine</th><th>Sleep onset</th><th>Next-day energy</th><th>Habits</th><th>Context</th><th>Status</th></tr></thead>
+          <tbody id="records-body"></tbody>
+        </table>
+      </div>`;
+
+    const body = container.querySelector("#records-body");
+    const count = container.querySelector("#records-count");
+    const statusBadge = (status) =>
+      status === "complete"
+        ? '<span class="badge teal">complete</span>'
+        : status === "pending"
+          ? '<span class="badge indigo">not complete yet</span>'
+          : '<span class="badge red">missing</span>';
+
+    const render = () => {
+      const q = filter.q.trim().toLowerCase();
+      let list = rows.filter((row) => {
+        if (filter.caffeine === "caffeine" && !row.caffeine) return false;
+        if (filter.caffeine === "none" && row.caffeine) return false;
+        const status = statusOf(row);
+        if (filter.status !== "all" && status !== filter.status) return false;
+        if (q) {
+          const hay = [row.date, ...(row.habits || []), ...(row.confounders || [])]
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (filter.order === "oldest") list = list.slice().reverse();
+      body.innerHTML = list.length
+        ? list
+            .map((row) => {
+              const onset = onsetOf(row);
+              const energy = energyOf(row);
+              const status = statusOf(row);
+              const latest = row.date === latestDate;
+              const onsetCell =
+                onset == null
+                  ? latest
+                    ? '<span class="pending">not complete yet</span>'
+                    : '<span class="missing">missing</span>'
+                  : `${onsetLabel(onset)} <small>${onset} min</small>`;
+              const energyCell =
+                energy == null
+                  ? latest
+                    ? '<span class="pending">not complete yet</span>'
+                    : '<span class="missing">missing</span>'
+                  : `${energy} / 10`;
+              return `<tr>
+                <td class="mono">${esc(row.date)}</td>
+                <td>${row.caffeine ? '<span class="badge amber">caffeine</span>' : '<span class="badge teal">none</span>'}</td>
+                <td>${onsetCell}</td>
+                <td>${energyCell}</td>
+                <td>${esc((row.habits || []).join(", ") || "—")}</td>
+                <td>${esc((row.confounders || []).join(", ") || "—")}</td>
+                <td>${statusBadge(status)}</td>
+              </tr>`;
+            })
+            .join("")
+        : '<tr><td colspan="7" class="empty" style="padding:18px">No days match these filters.</td></tr>';
+      count.textContent = `${list.length} of ${rows.length} days`;
+    };
+
+    const search = container.querySelector("#records-q");
+    search.addEventListener("input", () => {
+      filter.q = search.value;
+      render();
+    });
+    container.querySelectorAll("#records-caffeine [data-caffeine]").forEach((button) => {
+      button.addEventListener("click", () => {
+        filter.caffeine = button.dataset.caffeine;
+        container
+          .querySelectorAll("#records-caffeine button")
+          .forEach((item) => item.classList.toggle("on", item === button));
+        render();
+      });
+    });
+    container.querySelectorAll("#records-status [data-status]").forEach((button) => {
+      button.addEventListener("click", () => {
+        filter.status = button.dataset.status;
+        container
+          .querySelectorAll("#records-status button")
+          .forEach((item) => item.classList.toggle("on", item === button));
+        render();
+      });
+    });
+    const order = container.querySelector("#records-order");
+    order.addEventListener("click", () => {
+      filter.order = filter.order === "newest" ? "oldest" : "newest";
+      order.textContent = filter.order === "newest" ? "Newest first ↓" : "Oldest first ↑";
+      render();
+    });
+    render();
   }
 
   function renderAdherence(container, checkins) {

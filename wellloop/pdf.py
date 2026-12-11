@@ -573,7 +573,7 @@ def build_experiment_report(
     report.kv("Minimum nights", plan.get("minN") if plan.get("minN") is not None else "-")
     if result.get("ciLow") is not None and result.get("ciHigh") is not None:
         report.kv(
-            "95% CI (sleep)",
+            "Likely range (sleep)",
             f"{_num(result.get('ciLow'))} to {_num(result.get('ciHigh'))} min",
         )
 

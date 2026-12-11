@@ -59,7 +59,7 @@ change, and stores the result and its evidence path in the graph.
 
 | Today | Journal |
 |---|---|
-| ![Today tab: sleep, habits, energy and data provenance](docs/images/today.png) | ![Journal: one card per day, with sleep, energy, habits and check-ins](docs/images/journal.png) |
+| ![Today tab: sleep, habits, energy and data provenance](docs/images/today.png) | ![Journal: a dense filterable table, one row per Day node](docs/images/journal.png) |
 
 | Evidence | Experiments page |
 |---|---|
@@ -127,6 +127,12 @@ Relate capabilities used:
   lineage.
 - Uniqueness constraints and indexes for idempotent import.
 - A full-text index over habit labels and notes.
+- A 256-dimension `VECTOR INDEX` over habit text. The embedding is **hashed
+  character trigrams**, offline and deterministic — not a pretrained semantic
+  model. It finds shared wording (“walk” ↔ “evening walk”); the UI shows the
+  cosine score and says what the embedding is, so it is not oversold.
+- `shortestPath` for “what connects these two?” and for the graph highlight
+  behind **Ask the Graph**.
 - Transactions for atomic-style sample rebuilds (one process owns the store).
 - Read-only MCP (`relate serve --mcp --read-only`) and a small domain tool
   surface in `wellloop/mcp/server.py`.
@@ -151,6 +157,7 @@ explicitly out of scope.
 | An AI can read, never rewrite | `relate serve --mcp --read-only` plus domain tools | `wellloop/mcp/server.py` |
 | A full-screen graph from the same truth | one `MATCH` returns nodes and edges | `/api/graph`, `web/graph3d.js` |
 | Query it live in the app | whitelisted read-only Cypher presets with real rows and timing | `/api/relate/query/{id}`, `wellloop/relate_queries.py` |
+| Ask a question and get evidence | intent routing + real Cypher + Python statistics + exact query and timing | `/api/ask`, `wellloop/ask.py` |
 
 ## Quick start
 
@@ -205,6 +212,66 @@ is [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 The seeded graph contains a completed caffeine experiment and an active
 evening-walk experiment. The analytics are deterministic and run in Python;
 the language model, if used, only explains results.
+
+## Ask the Graph
+
+The Relate page opens with a question box. A question is routed to one of six
+curated intents, and each intent runs real, read-only Cypher against the same
+committed store. The answer is always **question → graph retrieval → Python
+statistics → plain-language answer**, with the evidence attached:
+
+| Ask | What the graph returns |
+|---|---|
+| Why was my sleep worse on *2026-12-07*? | That `Day`, its `SleepSession`, habits, activity, confounders, the previous day, the next day's mood, and a 90-day baseline |
+| Which habits are connected to my sleep? | Every day in the window, grouped into with/without each habit, with mean onset and energy |
+| What changed between baseline and intervention? | Each phase, its included days, the following night's sleep and next-day energy, and check-ins |
+| Which observations support this insight? | `Insight → EvidenceWindow → Day`, aggregated back into the two groups |
+| Which confounders overlap this experiment? | `Confounder → Phase` for the experiment |
+| What should I test next? | Untested `Hypothesis` nodes, ranked, with a suggested design |
+
+Every result shows the **plain-language answer**, its **evidence cards**, the
+**exact Cypher** (one or more queries), **row count and milliseconds**, and a
+button that highlights the same nodes in the inline graph. Nothing is
+hardcoded: change the store, and the answer changes.
+
+### The LLM layer is optional
+
+With no key, all of the above still works. The answer, the numbers, the Cypher
+and the graph highlight are computed locally. If you add a key, the model
+receives only the deterministic result JSON (aggregates and facts, not the raw
+store) and rewrites it in prose; that rewrite appears in a separate block and
+never replaces the computed answer.
+
+```bash
+# optional — the demo and all tests pass without this
+WELLLOOP_LLM_PROVIDER=openai
+WELLLOOP_LLM_MODEL=gpt-4o-mini
+OPENAI_API_KEY=...
+# or any OpenAI-compatible endpoint:
+# WELLLOOP_LLM_BASE_URL=http://localhost:11434/v1
+```
+
+Judges do not need a key. `tests/test_demo.py` asserts that `/api/ask` returns
+real Cypher and works with the LLM disabled.
+
+## Bring your own days
+
+Import is a first-class path, not a screenshot. Press **Import** on the Relate
+page (or the import icon in the right rail), then either pick a file or press
+**Load the bundled 10-day sample** and watch the Journal, Evidence and graph
+update from the same store.
+
+- **CSV:** `date` is required; optional columns are `sleep_onset_time`,
+  `sleep_duration_min`, `sleep_quality`, `energy`, `mood`, `stress`, `habits`
+  and `activity`. Habits and activity are separated by `;`; a habit may be
+  `type:Label@HH:MM`.
+- **JSON:** the shape in [`web/import-template.json`](web/import-template.json).
+- Rows merge by day id, so importing the same file twice does not duplicate
+  days. The importer is in [`wellloop/importing.py`](wellloop/importing.py).
+
+The sample files are
+[`web/samples/import-sample.csv`](web/samples/import-sample.csv) and
+[`web/samples/import-sample.json`](web/samples/import-sample.json).
 
 ## The graph is the product
 

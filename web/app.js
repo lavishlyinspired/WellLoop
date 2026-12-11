@@ -9,6 +9,7 @@
     insights: [],
     experiments: [],
     next: [],
+    plan: null,
     minmax: null,
     evidence: null,
     graph: null,
@@ -58,6 +59,13 @@
   const fmtMinutes = (minutes) => {
     if (minutes == null) return "—";
     return `${Math.floor(minutes / 60)}h ${Math.round(minutes % 60)}m`;
+  };
+
+  // onsetMin counts minutes after 22:00, matching SleepSession.onsetMin.
+  const fmtClock = (minutes) => {
+    if (minutes == null) return "—";
+    const total = (22 * 60 + Math.round(minutes) + 1440) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
   };
 
   const fmtNumber = (value, digits = 0) =>
@@ -522,9 +530,12 @@
           highlightEvidencePath(id);
         } else if (action === "help") {
           openGraphHelpModal();
+        } else if (action === "node") {
+          renderRelateNode(id);
         }
       },
     });
+    host.__wellloopView = state.relateGraphView;
     return state.relateGraphView;
   }
 
@@ -550,6 +561,196 @@
         if (ids.length === 1) view.select(ids[0]);
         else view.select(null);
       }
+      split.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function renderRelateNode(id) {
+    const panel = $("#relate-node-panel");
+    if (!panel) return;
+    if (!id) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      return;
+    }
+    const nodes = (state.graph && state.graph.nodes) || [];
+    const node = nodes.find((item) => String(item.id) === String(id));
+    if (!node) {
+      panel.hidden = true;
+      return;
+    }
+    const p = node.props || {};
+    const colors = {
+      Person: "#5c67ef",
+      Day: "#b7a3f0",
+      SleepSession: "#8fb6f5",
+      HabitEvent: "#f6a97e",
+      MoodEntry: "#f28bb8",
+      ActivitySession: "#67c9d6",
+      CheckIn: "#6fd3ad",
+      Confounder: "#ef8fa0",
+      CoverageWindow: "#b6aecc",
+      Experiment: "#6656c9",
+      ExperimentPhase: "#9a8fd6",
+      ExperimentResult: "#8a78ed",
+      EvidenceWindow: "#5cc4b0",
+      Insight: "#e2779f",
+      Hypothesis: "#e5b84a",
+      AnalysisPlan: "#a99fc9",
+    };
+    const titleFor = (item) => {
+      const props = item.props || {};
+      switch (item.label) {
+        case "Person":
+          return "You";
+        case "Experiment":
+          return props.name || "Experiment";
+        case "ExperimentPhase":
+          return props.type || "Phase";
+        case "ExperimentResult":
+          return `Result · ${props.status || "stored"}`;
+        case "EvidenceWindow":
+          return `${props.kind || "window"}${props.phase ? ` · ${props.phase}` : ""}`;
+        case "Insight":
+          return `Insight · ${props.claimType || "claim"}`;
+        case "Hypothesis":
+          return `Hypothesis · ${props.status || "backlog"}`;
+        case "Confounder":
+          return props.name || props.label || "Confounder";
+        case "Day":
+          return props.date || "Day";
+        case "SleepSession":
+          return `Sleep · ${props.onsetTime || ""}`;
+        case "MoodEntry":
+          return `Energy ${props.energy ?? "—"}`;
+        case "HabitEvent":
+          return props.label || props.type || "Habit";
+        case "ActivitySession":
+          return `${props.type || "Activity"} session`;
+        case "CheckIn":
+          return props.status || "Check-in";
+        default:
+          return item.label;
+      }
+    };
+    const fields = [];
+    const add = (key, value) => {
+      if (value != null && value !== "") fields.push([key, String(value)]);
+    };
+    switch (node.label) {
+      case "Day":
+        add("Date", p.date);
+        add("Weekday", p.weekday);
+        add("Phase", p.phase);
+        break;
+      case "SleepSession":
+        add("Onset", p.onsetTime);
+        add(
+          "Duration",
+          p.durationMin == null ? null : `${Math.floor(p.durationMin / 60)}h ${p.durationMin % 60}m`
+        );
+        add("Quality", p.quality == null ? null : `${p.quality}/10`);
+        break;
+      case "MoodEntry":
+        add("Energy", p.energy == null ? null : `${p.energy}/10`);
+        add("Stress", p.stress == null ? null : `${p.stress}/10`);
+        add("Mood", p.mood == null ? null : `${p.mood}/10`);
+        break;
+      case "HabitEvent":
+        add("Habit", p.label || p.type);
+        add("Time", p.time);
+        add("Notes", p.notes);
+        break;
+      case "CheckIn":
+        add("Status", p.status);
+        add("Notes", p.notes);
+        break;
+      case "Experiment":
+        add("Status", p.status);
+        add("Behaviour", p.behaviour);
+        add("Window", p.startDate && p.endDate ? `${p.startDate} → ${p.endDate}` : null);
+        break;
+      case "ExperimentResult":
+        add("Status", p.status);
+        add(
+          "Onset change",
+          p.deltaOnsetMin == null ? null : `${p.deltaOnsetMin > 0 ? "+" : ""}${fmtNumber(p.deltaOnsetMin)} min`
+        );
+        add(
+          "Energy change",
+          p.deltaEnergy == null ? null : `${p.deltaEnergy > 0 ? "+" : ""}${fmtNumber(p.deltaEnergy, 1)}`
+        );
+        break;
+      case "Insight":
+        add("Claim", p.claimType);
+        add("Status", p.status);
+        break;
+      case "Hypothesis":
+        add("Status", p.status);
+        break;
+      case "Confounder":
+        add("Name", p.name || p.label);
+        break;
+      case "EvidenceWindow":
+        add("Kind", p.kind);
+        add("Phase", p.phase);
+        add("Sample", p.sampleSize == null ? null : `${p.sampleSize} days`);
+        break;
+      default:
+        break;
+    }
+
+    const links = (state.graph && state.graph.links) || [];
+    const endOf = (value) => String(value && typeof value === "object" ? value.id : value);
+    const neighbours = [];
+    links.forEach((link) => {
+      const source = endOf(link.source);
+      const target = endOf(link.target);
+      if (source === String(node.id)) neighbours.push({ type: link.type, dir: "→", other: target });
+      else if (target === String(node.id)) neighbours.push({ type: link.type, dir: "←", other: source });
+    });
+    const byId = new Map(nodes.map((item) => [String(item.id), item]));
+
+    panel.innerHTML = `
+      <div class="relate-node-head">
+        <div class="relate-node-id">
+          <span class="relate-node-dot" style="background:${colors[node.label] || "#b6aecc"}"></span>
+          <div><div class="eyebrow">${esc(node.label)}</div><b>${esc(titleFor(node))}</b><small>${esc(p.id || node.id)}</small></div>
+        </div>
+        <button class="btn ghost small" type="button" id="relate-node-close" aria-label="Close details">×</button>
+      </div>
+      ${
+        fields.length
+          ? `<div class="relate-node-grid">${fields
+              .map(([key, value]) => `<div><span>${esc(key)}</span><b>${esc(value)}</b></div>`)
+              .join("")}</div>`
+          : ""
+      }
+      ${
+        neighbours.length
+          ? `<div class="relate-node-rel"><span class="eyebrow">Connections · ${neighbours.length}</span>${neighbours
+              .slice(0, 12)
+              .map((edge) => {
+                const other = byId.get(edge.other);
+                if (!other) return "";
+                return `<button type="button" data-relate-focus="${esc(edge.other)}"><span class="dir">${edge.dir}</span><span class="type">${esc(edge.type)}</span><span class="who">${esc(other.label)} · ${esc(titleFor(other))}</span></button>`;
+              })
+              .join("")}</div>`
+          : ""
+      }`;
+    panel.hidden = false;
+    const close = panel.querySelector("#relate-node-close");
+    if (close)
+      close.addEventListener("click", () => {
+        renderRelateNode(null);
+        if (state.relateGraphView) state.relateGraphView.select(null);
+      });
+    panel.querySelectorAll("[data-relate-focus]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (!state.relateGraphView) return;
+        state.relateGraphView.select(button.dataset.relateFocus);
+        state.relateGraphView.focus(button.dataset.relateFocus);
+      });
     });
   }
 
@@ -1264,101 +1465,252 @@
       return;
     }
 
-    const chips = (items, tone) =>
-      items.map((item) => `<span class="chip${tone ? ` ${tone}` : ""}">${esc(item)}</span>`).join("");
+    const phases = Array.from(new Set(days.map((day) => day.phase).filter(Boolean)));
+    const habitOptions = Array.from(
+      new Set(
+        days.flatMap((day) => (day.habits || []).map((item) => item.label || item.type)).filter(Boolean)
+      )
+    ).sort();
+    const filter = { q: "", phase: "all", sleep: false, checkin: false, context: false, habit: "all" };
 
-    const card = (day) => {
-      const habits = (day.habits || []).map((item) => item.label || item.type).filter(Boolean);
-      const activities = (day.activities || []).map((item) => item.type).filter(Boolean);
+    root.innerHTML = `
+      <div class="journal-head">
+        <div>
+          <div class="eyebrow">Journal</div>
+          <h1>Every day, in one table.</h1>
+          <p class="sub">One row per Day node · filter, scan, and open the day in the graph.</p>
+        </div>
+        <div class="journal-head-actions">
+          <span class="pill">${days.length} days</span>
+          <button class="btn small" type="button" id="journal-checkin">＋ Check in</button>
+        </div>
+      </div>
+
+      <div class="journal-shell">
+        <aside class="journal-filters">
+          <div class="card filter-card">
+            <div class="filter-head"><b>Filters</b><button class="link" type="button" id="journal-reset">Reset</button></div>
+            <label class="records-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.4 4.4" stroke-linecap="round"/></svg>
+              <input id="journal-q" type="search" placeholder="Search days…" autocomplete="off" />
+            </label>
+
+            <div class="facet">
+              <span class="facet-label">Phase</span>
+              <div class="facet-options" id="facet-phase">
+                <button type="button" class="on" data-phase="all">All</button>
+                ${phases
+                  .map(
+                    (phase) =>
+                      `<button type="button" data-phase="${esc(phase)}">${esc(
+                        String(phase).replaceAll("_", " ")
+                      )}</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+
+            <div class="facet">
+              <span class="facet-label">Habit</span>
+              <select id="facet-habit" class="journal-select">
+                <option value="all">Any habit</option>
+                ${habitOptions.map((habit) => `<option value="${esc(habit)}">${esc(habit)}</option>`).join("")}
+              </select>
+            </div>
+
+            <div class="facet">
+              <span class="facet-label">Only show</span>
+              <label class="facet-check"><input type="checkbox" id="facet-sleep" /> Days with sleep data</label>
+              <label class="facet-check"><input type="checkbox" id="facet-checkin" /> Days with a check-in</label>
+              <label class="facet-check"><input type="checkbox" id="facet-context" /> Days with context</label>
+            </div>
+
+            <div class="filter-foot"><span id="journal-count"></span></div>
+          </div>
+        </aside>
+
+        <section class="journal-main">
+          <div class="journal-tablewrap">
+            <table class="journal-table">
+              <thead><tr>
+                <th>Date</th><th>Phase</th><th>Sleep</th><th>Onset</th><th>Energy</th><th>Stress</th><th>Habits</th><th>Check-in</th><th>Context</th><th></th>
+              </tr></thead>
+              <tbody id="journal-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>`;
+
+    const rows = root.querySelector("#journal-rows");
+    const count = root.querySelector("#journal-count");
+
+    const rowHtml = (day) => {
+      const habitItems = (day.habits || []).map((item) => item.label || item.type).filter(Boolean);
+      const activityItems = (day.activities || []).map((item) => item.type).filter(Boolean);
       const checkins = (day.checkins || []).map((item) => item.status).filter(Boolean);
       const confounders = (day.confounders || [])
         .map((item) => (item.label || item.name || "").replaceAll("_", " "))
         .filter(Boolean);
       const done = checkins.filter((status) => status === "done").length;
-      const rest = checkins.filter((status) => status !== "done");
-      return `
-        <article class="journal-day">
-          <header class="journal-day-head">
-            <div>
-              <div class="journal-date">${esc(fmtDate(day.date))}</div>
-              <div class="journal-sub">${esc(day.phase || "logged day")}</div>
+      const logged = [...habitItems, ...activityItems];
+      const habitHtml = logged.length
+        ? logged.slice(0, 2).map((item) => `<span class="chip">${esc(item)}</span>`).join("") +
+          (logged.length > 2 ? `<span class="chip more">+${logged.length - 2}</span>` : "")
+        : "—";
+      const checkHtml = checkins.length
+        ? done
+          ? `<span class="badge teal">${done} done</span>`
+          : `<span class="badge amber">${esc(checkins[0])}</span>`
+        : "—";
+      const contextHtml = confounders.length
+        ? confounders.slice(0, 2).map((item) => `<span class="chip rose">${esc(item)}</span>`).join("") +
+          (confounders.length > 2 ? `<span class="chip more">+${confounders.length - 2}</span>` : "")
+        : "—";
+      return `<tr class="journal-row" data-row="${esc(day.id)}">
+          <td class="mono">${esc(day.date)}</td>
+          <td>${day.phase ? `<span class="phase-tag">${esc(String(day.phase).replaceAll("_", " "))}</span>` : "—"}</td>
+          <td>${day.sleepDuration == null ? "—" : fmtMinutes(day.sleepDuration)}${
+            day.sleepQuality == null ? "" : `<small>Q${day.sleepQuality}</small>`
+          }</td>
+          <td>${day.sleepOnset ? esc(day.sleepOnset) : "—"}</td>
+          <td>${day.energy == null ? "—" : `${day.energy}/10`}</td>
+          <td>${day.stress == null ? "—" : `${day.stress}/10`}</td>
+          <td><div class="cell-chips">${habitHtml}</div></td>
+          <td>${checkHtml}</td>
+          <td><div class="cell-chips">${contextHtml}</div></td>
+          <td><button class="row-expand" type="button" data-expand="${esc(day.id)}" aria-label="Expand day">›</button></td>
+        </tr>
+        <tr class="journal-detail" data-detail="${esc(day.id)}" hidden><td colspan="10">
+          <div class="journal-detail-body">
+            <div class="journal-detail-grid">
+              <div><span>Sleep</span><b>${day.sleepDuration == null ? "—" : fmtMinutes(day.sleepDuration)}</b><small>${
+                day.sleepQuality == null ? "" : `quality ${day.sleepQuality}/10`
+              }</small></div>
+              <div><span>Onset</span><b>${day.sleepOnset ? esc(day.sleepOnset) : "—"}</b></div>
+              <div><span>Energy</span><b>${day.energy == null ? "—" : `${day.energy}/10`}</b></div>
+              <div><span>Stress</span><b>${day.stress == null ? "—" : `${day.stress}/10`}</b></div>
             </div>
-            <button class="link" type="button" data-journal-day="${esc(day.id)}">Open in graph →</button>
-          </header>
-          <div class="journal-stats">
-            <div><span>Sleep</span><b>${day.sleepDuration == null ? "—" : fmtMinutes(day.sleepDuration)}</b><small>${
-              day.sleepQuality == null ? "" : `quality ${day.sleepQuality}/10`
-            }</small></div>
-            <div><span>Onset</span><b>${day.sleepOnset ? esc(day.sleepOnset) : "—"}</b></div>
-            <div><span>Energy</span><b>${day.energy == null ? "—" : `${day.energy}/10`}</b></div>
-            <div><span>Stress</span><b>${day.stress == null ? "—" : `${day.stress}/10`}</b></div>
+            <div class="journal-detail-lists">
+              <div><span class="eyebrow">Habits &amp; activities</span><div class="cell-chips">${
+                logged.map((item) => `<span class="chip">${esc(item)}</span>`).join("") || "—"
+              }</div></div>
+              <div><span class="eyebrow">Check-ins</span><div class="cell-chips">${
+                checkins
+                  .map((status) => `<span class="chip ${status === "done" ? "ok" : "warn"}">${esc(status)}</span>`)
+                  .join("") || "—"
+              }</div></div>
+              <div><span class="eyebrow">Context</span><div class="cell-chips">${
+                confounders.map((item) => `<span class="chip rose">${esc(item)}</span>`).join("") || "—"
+              }</div></div>
+            </div>
+            <div class="journal-detail-actions"><span class="mono">${esc(day.id)}</span><button class="btn secondary small" type="button" data-journal-day="${esc(day.id)}">Open in graph →</button></div>
           </div>
-          ${
-            habits.length || activities.length
-              ? `<div class="journal-chips"><span class="journal-chip-label">Logged</span>${chips([
-                  ...habits,
-                  ...activities,
-                ])}</div>`
-              : ""
-          }
-          ${
-            checkins.length
-              ? `<div class="journal-chips"><span class="journal-chip-label">Check-ins</span>${
-                  done ? `<span class="chip ok">${done} done</span>` : ""
-                }${chips(rest, "warn")}</div>`
-              : ""
-          }
-          ${
-            confounders.length
-              ? `<div class="journal-chips"><span class="journal-chip-label">Context</span>${chips(
-                  confounders,
-                  "rose"
-                )}</div>`
-              : ""
-          }
-        </article>`;
+        </td></tr>`;
     };
 
-    root.innerHTML = `
-      <div class="head">
-        <div>
-          <div class="eyebrow">A moment for yourself</div>
-          <h1>Your journal.</h1>
-          <p class="sub">Every day you logged, straight from your Relate graph. No streaks, no pressure.</p>
-        </div>
-        <div class="head-actions">
-          <button class="btn secondary" type="button" data-go="graph">Open the graph →</button>
-          <button class="btn" type="button" id="journal-checkin">＋ Check in</button>
-        </div>
-      </div>
+    const bindRows = () => {
+      rows.querySelectorAll(".journal-row").forEach((row) => {
+        row.addEventListener("click", (event) => {
+          if (event.target.closest("[data-expand]")) return;
+          if (event.target.closest("button")) return;
+          const detail = rows.querySelector(`[data-detail="${row.dataset.row}"]`);
+          if (!detail) return;
+          const open = detail.hidden;
+          rows.querySelectorAll(".journal-detail").forEach((item) => {
+            item.hidden = true;
+          });
+          rows.querySelectorAll(".journal-row").forEach((item) => item.classList.remove("selected"));
+          detail.hidden = !open;
+          row.classList.toggle("selected", open);
+        });
+      });
+      rows.querySelectorAll("[data-expand]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const row = button.closest(".journal-row");
+          if (row) row.click();
+        });
+      });
+      rows.querySelectorAll("[data-journal-day]").forEach((button) => {
+        button.addEventListener("click", () => centerNode(button.dataset.journalDay));
+      });
+    };
 
-      <div class="journal-layout">
-        <div class="journal-feed">${days.map(card).join("")}</div>
-        <aside class="journal-side">
-          <div class="card">
-            <div class="cardhead"><div><h3>Where this comes from</h3><p>One card per Day node</p></div><span class="pill derived">Relate</span></div>
-            <ul class="limit-list">
-              <li><b>Sleep</b> from <code>SleepSession</code>.</li>
-              <li><b>Energy and stress</b> from <code>MoodEntry</code>.</li>
-              <li><b>Habits and activities</b> from <code>HabitEvent</code> and <code>ActivitySession</code>.</li>
-              <li><b>Context</b> from <code>Confounder</code> and <code>CheckIn</code>.</li>
-            </ul>
-          </div>
-          <div class="card">
-            <div class="cardhead"><div><h3>${data.count} days in view</h3><p>${esc(
-              data.window && data.window.from ? data.window.from : ""
-            )} to ${esc(data.window && data.window.to ? data.window.to : "")}</p></div></div>
-            <p class="note">Click any day to see it highlighted in the graph.</p>
-          </div>
-        </aside>
-      </div>`;
+    const render = () => {
+      const q = filter.q.trim().toLowerCase();
+      const list = days.filter((day) => {
+        if (filter.phase !== "all" && day.phase !== filter.phase) return false;
+        if (filter.sleep && day.sleepDuration == null) return false;
+        if (filter.checkin && !(day.checkins || []).length) return false;
+        if (filter.context && !(day.confounders || []).length) return false;
+        if (filter.habit !== "all") {
+          const labels = (day.habits || []).map((item) => item.label || item.type);
+          if (!labels.includes(filter.habit)) return false;
+        }
+        if (q) {
+          const hay = [
+            day.date,
+            ...(day.habits || []).map((item) => item.label || item.type),
+            ...(day.activities || []).map((item) => item.type),
+            ...(day.confounders || []).map((item) => item.label || item.name),
+          ]
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      rows.innerHTML = list.length
+        ? list.map(rowHtml).join("")
+        : `<tr><td colspan="10" class="empty" style="padding:24px">No days match these filters.</td></tr>`;
+      count.textContent = `${list.length} of ${days.length} days`;
+      bindRows();
+    };
 
-    bindGo(root);
-    const checkin = $("#journal-checkin");
-    if (checkin) checkin.addEventListener("click", () => openCheckinModal());
-    $$("[data-journal-day]", root).forEach((button) => {
-      button.addEventListener("click", () => centerNode(button.dataset.journalDay));
+    const q = root.querySelector("#journal-q");
+    q.addEventListener("input", () => {
+      filter.q = q.value;
+      render();
     });
+    root.querySelectorAll("#facet-phase [data-phase]").forEach((button) => {
+      button.addEventListener("click", () => {
+        filter.phase = button.dataset.phase;
+        root.querySelectorAll("#facet-phase button").forEach((item) => item.classList.toggle("on", item === button));
+        render();
+      });
+    });
+    const habitSelect = root.querySelector("#facet-habit");
+    habitSelect.addEventListener("change", () => {
+      filter.habit = habitSelect.value;
+      render();
+    });
+    [
+      ["#facet-sleep", "sleep"],
+      ["#facet-checkin", "checkin"],
+      ["#facet-context", "context"],
+    ].forEach(([selector, key]) => {
+      const input = root.querySelector(selector);
+      input.addEventListener("change", () => {
+        filter[key] = input.checked;
+        render();
+      });
+    });
+    root.querySelector("#journal-reset").addEventListener("click", () => {
+      filter.q = "";
+      filter.phase = "all";
+      filter.sleep = false;
+      filter.checkin = false;
+      filter.context = false;
+      filter.habit = "all";
+      root.querySelector("#journal-q").value = "";
+      root.querySelector("#facet-habit").value = "all";
+      root.querySelectorAll("#facet-phase button").forEach((item) => item.classList.toggle("on", item.dataset.phase === "all"));
+      root.querySelector("#facet-sleep").checked = false;
+      root.querySelector("#facet-checkin").checked = false;
+      root.querySelector("#facet-context").checked = false;
+      render();
+    });
+    root.querySelector("#journal-checkin").addEventListener("click", () => openCheckinModal());
+    render();
   }
 
   /* ---------------- evidence ---------------- */
@@ -1504,6 +1856,9 @@
         ? Math.round(detail.result.adherenceRate * 100)
         : null;
     const nextHyp = (state.next || [])[0];
+    const plan = state.plan;
+    const tested = (plan && plan.tested) || [];
+    const recommended = plan && plan.recommended;
 
     root.innerHTML = `
       <div class="head">
@@ -1530,14 +1885,55 @@
           </div>
 
           ${
-            nextHyp
-              ? `<div class="card exp-next">
-                  <div class="eyebrow">What to test next</div>
-                  <h3>${esc(nextHyp.statement)}</h3>
-                  <p class="note mt-8">${esc((nextHyp.reasons || []).join(" · "))}</p>
-                  <button class="btn small mt-12" type="button" data-open-hypothesis="${esc(nextHyp.id)}">Design this experiment →</button>
+            tested.length
+              ? `<div class="card exp-learned">
+                  <div class="eyebrow">Learning so far</div>
+                  <p class="note">${esc((plan && plan.summary) || "")}</p>
+                  <div class="plan-list">${tested
+                    .map(
+                      (item) => `<div class="plan-item">
+                        <div class="row between"><b>${esc(item.experimentName)}</b>${
+                          item.resultStatus
+                            ? `<span class="badge ${item.conclusive ? "teal" : "amber"}">${
+                                item.conclusive ? "consistent" : "inconclusive"
+                              }</span>`
+                            : `<span class="badge amber">running</span>`
+                        }</div>
+                        <p class="note">${esc(item.conclusion)}</p>
+                      </div>`
+                    )
+                    .join("")}</div>
                 </div>`
               : ""
+          }
+
+          ${
+            recommended
+              ? `<div class="card exp-next">
+                  <div class="eyebrow">Test next</div>
+                  <h3>${esc(recommended.statement)}</h3>
+                  <p class="note mt-8">${esc((recommended.reasons || []).join(" · "))}</p>
+                  <div class="plan-design">
+                    <span><b>${recommended.design.baselineDays}</b> baseline</span>
+                    <span><b>${recommended.design.interventionDays}</b> intervention</span>
+                    <span><b>${esc(
+                      String(recommended.design.primaryOutcome || "").replaceAll("_", " ")
+                    )}</b> primary</span>
+                  </div>
+                  <button class="btn small mt-12" type="button" data-open-hypothesis="${esc(
+                    recommended.hypothesisId
+                  )}">Design this experiment →</button>
+                </div>`
+              : nextHyp
+                ? `<div class="card exp-next">
+                    <div class="eyebrow">What to test next</div>
+                    <h3>${esc(nextHyp.statement)}</h3>
+                    <p class="note mt-8">${esc((nextHyp.reasons || []).join(" · "))}</p>
+                    <button class="btn small mt-12" type="button" data-open-hypothesis="${esc(
+                      nextHyp.id
+                    )}">Design this experiment →</button>
+                  </div>`
+                : ""
           }
 
           <div class="card exp-guide">
@@ -2066,15 +2462,23 @@
         results.innerHTML = `<div class="semantic-list">${rows
           .map((row) => {
             const nodeId = state.nodeLookup.get(String(row.id)) || "";
+            const outcome = row.outcomeDays
+              ? `${row.outcomeDays} nights · ${fmtClock(row.outcomeOnset)} mean onset`
+              : "";
             return `<button type="button" class="semantic-item" data-semantic-id="${esc(nodeId)}">
               <span class="semantic-label">${esc(row.label || "HabitEvent")}</span>
               <span class="semantic-meta">${esc(
-                [row.notes, row.time].filter(Boolean).join(" · ") || row.type || ""
+                [
+                  [row.notes, row.time].filter(Boolean).join(" · ") || row.type || "",
+                  outcome,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               )}</span>
               <b>${Number(row.score).toFixed(2)}</b>
             </button>`;
           })
-          .join("")}</div><p class="note mt-8">Cosine similarity from Relate's <code>habit_semantic</code> vector index.</p>`;
+          .join("")}</div><p class="note mt-8">Score = cosine similarity between 256-dimension hashed-trigram vectors (offline and deterministic). It catches shared wording such as “walk” and “evening walk”; it is not a pretrained semantic model, so it will miss unrelated synonyms.</p>`;
         $$("[data-semantic-id]", results).forEach((button) => {
           if (!button.dataset.semanticId) return;
           button.addEventListener("click", () => {
@@ -2089,30 +2493,158 @@
     });
   }
 
+  function askFacts(facts) {
+    if (!facts || !facts.length) return "";
+    return `<div class="ask-facts">${facts
+      .map(
+        (fact) => `<div class="ask-fact"><span>${esc(fact.label)}</span><b>${esc(fact.value)}</b>${
+          fact.sub ? `<small>${esc(fact.sub)}</small>` : ""
+        }</div>`
+      )
+      .join("")}</div>`;
+  }
+
+  function askTable(table) {
+    if (!table || !table.rows || !table.rows.length) return "";
+    return `<div class="ask-tablewrap"><table class="ask-table">
+      <thead><tr>${table.columns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead>
+      <tbody>${table.rows
+        .map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`)
+        .join("")}</tbody>
+    </table></div>`;
+  }
+
+  function renderAskResult(data) {
+    const result = $("#ask-result");
+    if (!result) return;
+    const paragraphs = String(data.answer || "")
+      .split(/\n\n+/)
+      .map((paragraph) => `<p>${esc(paragraph)}</p>`)
+      .join("");
+    const nodes = data.nodeIds || [];
+    const queries = data.queries || [];
+    const llm = data.llm || {};
+    const llmBlock = llm.used
+      ? `<div class="ask-llm"><span class="eyebrow">Rewritten by ${esc(llm.provider)} · ${esc(
+          llm.model
+        )}</span><p>${esc(llm.text)}</p><small>Rewrites the deterministic result only. It adds no new facts.</small></div>`
+      : `<p class="ask-llm-off">Deterministic answer. No LLM key configured — add <code>OPENAI_API_KEY</code> (or <code>WELLLOOP_LLM_API_KEY</code>) to get a prose rewrite.</p>`;
+    result.hidden = false;
+    result.innerHTML = `
+      <div class="ask-answer">
+        <div class="ask-answer-head">
+          <div><span class="badge indigo">${esc(data.intentLabel || "Investigation")}</span><h3>${esc(
+            data.title || "Answer"
+          )}</h3></div>
+          <span class="mono">${data.ms} ms</span>
+        </div>
+        <div class="ask-prose">${paragraphs || `<p>${esc(data.answer || "")}</p>`}</div>
+        ${askFacts(data.facts)}
+        ${askTable(data.table)}
+        <div class="ask-actions">
+          ${
+            nodes.length
+              ? `<button class="btn secondary small" type="button" id="ask-graph">Highlight ${nodes.length} node${
+                  nodes.length === 1 ? "" : "s"
+                } in graph →</button>`
+              : ""
+          }
+          <span class="note">${queries.length} read-only ${
+            queries.length === 1 ? "query" : "queries"
+          } · exact Cypher and timing below</span>
+        </div>
+        <div class="ask-queries">${queries
+          .map(
+            (query, index) => `
+          <details class="ask-query"${index === 0 ? " open" : ""}>
+            <summary><b>${esc(query.label || "Query")}</b><span>${query.rowCount} rows · ${
+              query.ms
+            } ms</span></summary>
+            <pre>${esc(query.cypher)}</pre>
+          </details>`
+          )
+          .join("")}</div>
+        ${llmBlock}
+      </div>`;
+    const graph = $("#ask-graph");
+    if (graph)
+      graph.addEventListener("click", () => {
+        const ids = expandWithNeighbors(nodes);
+        openRelateGraph(ids, "Ask the graph");
+        toast(`${ids.length} nodes highlighted`);
+      });
+  }
+
+  function bindAsk() {
+    const form = $("#ask-form");
+    const input = $("#ask-q");
+    const suggestions = $("#ask-suggestions");
+    if (!form || !input) return;
+
+    const run = async (question, intent) => {
+      const text = String(question || "").trim();
+      if (!text) return;
+      input.value = text;
+      const result = $("#ask-result");
+      if (result) {
+        result.hidden = false;
+        result.innerHTML = `<p class="note">Reading the graph…</p>`;
+      }
+      try {
+        const data = await api("/api/ask", {
+          method: "POST",
+          body: JSON.stringify({ question: text, intent: intent || null }),
+        });
+        renderAskResult(data);
+      } catch (error) {
+        if (result) result.innerHTML = `<p class="error">${esc(error.message)}</p>`;
+      }
+    };
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      run(input.value, null);
+    });
+
+    api("/api/ask/suggestions")
+      .then((items) => {
+        if (!suggestions) return;
+        suggestions.innerHTML = items
+          .map(
+            (item) => `<button type="button" class="ask-chip" data-ask-q="${esc(
+              item.question
+            )}" data-ask-intent="${esc(item.intent)}">${esc(item.question)}</button>`
+          )
+          .join("");
+        suggestions.querySelectorAll("[data-ask-q]").forEach((button) => {
+          button.addEventListener("click", () => run(button.dataset.askQ, button.dataset.askIntent));
+        });
+      })
+      .catch(() => {
+        if (suggestions) suggestions.innerHTML = "";
+      });
+  }
+
   function openImportModal() {
     openModal(`
       <div class="modal-head">
         <div><div class="eyebrow">Import</div><h3 id="modal-title">Bring your own days</h3><p>Merge sleep, mood, habits and activity into the same graph.</p></div>
         <button class="modal-x" data-close aria-label="Close">×</button>
       </div>
-      <p class="modal-copy">Choose a JSON file that matches the <a href="/import-template.json" download>template</a>.</p>
-      <div class="field" style="margin-bottom:14px"><label>JSON file</label><input type="file" id="import-file" accept="application/json,.json" /></div>
+      <p class="modal-copy">Choose a CSV or JSON file. Templates: <a href="/import-template.json" download>JSON</a> · <a href="/samples/import-sample.csv" download>CSV</a>. Dates must be <code>YYYY-MM-DD</code>; habits and activity are separated by <code>;</code>.</p>
+      <div class="field" style="margin-bottom:12px"><label>CSV or JSON file</label><input type="file" id="import-file" accept=".csv,.json,text/csv,application/json" /></div>
+      <button class="btn secondary small" id="import-sample" type="button">Load the bundled 10-day sample →</button>
       <div class="modal-note">This writes to the current <code>${esc(dbLabel(state.health?.db || "examples/demo.rl"))}</code> store. The demo data stays; your days join the same timeline.</div>
       <div class="modal-actions"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="import-run" disabled>Import</button></div>
       <p class="error" id="import-error"></p>`);
     const file = $("#import-file");
     const run = $("#import-run");
     if (!file || !run) return;
-    file.addEventListener("change", () => {
-      run.disabled = !file.files.length;
-    });
-    run.addEventListener("click", async () => {
-      const chosen = file.files[0];
-      if (!chosen) return;
+
+    const doImport = async (payload) => {
+      run.disabled = true;
+      run.textContent = "Importing…";
       try {
-        const payload = JSON.parse(await chosen.text());
-        run.disabled = true;
-        run.textContent = "Importing…";
         const result = await api("/api/import", {
           method: "POST",
           body: JSON.stringify(payload),
@@ -2125,7 +2657,36 @@
         run.disabled = false;
         run.textContent = "Import";
       }
+    };
+
+    file.addEventListener("change", () => {
+      run.disabled = !file.files.length;
     });
+    run.addEventListener("click", async () => {
+      const chosen = file.files[0];
+      if (!chosen) return;
+      const text = await chosen.text();
+      const isCsv = /\.csv$/i.test(chosen.name) || !text.trim().startsWith("{");
+      if (isCsv) {
+        await doImport({ csv: text, displayName: "Imported CSV" });
+        return;
+      }
+      try {
+        await doImport(JSON.parse(text));
+      } catch (error) {
+        $("#import-error").textContent = `That file is not valid JSON: ${error.message}`;
+      }
+    });
+    const sample = $("#import-sample");
+    if (sample)
+      sample.addEventListener("click", async () => {
+        try {
+          const response = await fetch("/samples/import-sample.json");
+          await doImport(await response.json());
+        } catch (error) {
+          $("#import-error").textContent = error.message;
+        }
+      });
   }
 
   function renderRelate() {
@@ -2170,28 +2731,44 @@
     };
 
     root.innerHTML = `
-      <div class="head">
-        <div>
-          <div class="eyebrow">Connected context</div>
+      <div class="relate-top">
+        <div class="relate-title">
           <h1>The graph underneath.</h1>
-          <p class="sub">One local Relate store holds the daily context, the experiment lifecycle and the evidence chain.</p>
+          <span class="relate-sub">One local Relate store · daily context, experiment lifecycle and evidence chain</span>
         </div>
-        <div class="head-actions">
+        <div class="relate-actions">
           <span class="pill derived">Relate ${esc(state.health?.relate || "")}</span>
-          <button class="btn secondary" type="button" id="import-data-cta">Import data</button>
-          <button class="btn secondary" type="button" data-go="run">Run queries →</button>
-          <a class="btn secondary" href="/demo/wellloop-3d.html" target="_blank" rel="noreferrer">3D export ↗</a>
-          <button class="btn" type="button" data-go="graph">Open the graph →</button>
+          <button class="btn small secondary" type="button" id="import-data-cta">Import</button>
+          <button class="btn small secondary" type="button" data-go="run">Run queries</button>
+          <a class="btn small secondary" href="/demo/wellloop-3d.html" target="_blank" rel="noreferrer">3D</a>
+          <button class="btn small" type="button" data-go="graph">Open graph →</button>
         </div>
       </div>
 
-      <div class="relate-stats">
-        <div class="rstat"><span>Nodes</span><b>${state.health ? state.health.nodes : "—"}</b></div>
-        <div class="rstat"><span>Relationships</span><b>${state.health ? state.health.relationships : "—"}</b></div>
-        <div class="rstat"><span>Labels</span><b>${labels.length}</b></div>
-        <div class="rstat"><span>Relationship types</span><b>${rels.length}</b></div>
-        <div class="rstat wide"><span>Store file</span><b class="mono">${esc(storeLabel)}</b></div>
+      <div class="relate-meta">
+        <span><b>${state.health ? state.health.nodes : "—"}</b> nodes</span>
+        <span><b>${state.health ? state.health.relationships : "—"}</b> relationships</span>
+        <span><b>${labels.length}</b> labels</span>
+        <span><b>${rels.length}</b> types</span>
+        <span class="mono">${esc(storeLabel)}</span>
       </div>
+
+      <section class="card ask-card" id="ask-card">
+        <div class="ask-head">
+          <div>
+            <div class="eyebrow">Ask the graph</div>
+            <h2>Question in, evidence out.</h2>
+            <p class="sub">Your question runs real read-only Cypher against the same store. You get the answer, the exact query, its rows and timing, and a way to see it in the graph. A language model, if configured, only rewrites the deterministic result.</p>
+          </div>
+          <span class="pill derived" id="ask-mode">graph-grounded</span>
+        </div>
+        <form class="ask-form" id="ask-form">
+          <input id="ask-q" placeholder="e.g. Why was my sleep worse on 2026-12-07?" autocomplete="off" />
+          <button class="btn" type="submit">Investigate →</button>
+        </form>
+        <div class="ask-suggestions" id="ask-suggestions"><span class="note">Loading suggested questions…</span></div>
+        <div id="ask-result" class="ask-result" hidden></div>
+      </section>
 
       <div class="relate-split" id="relate-split">
         <div class="relate-main">
@@ -2233,7 +2810,7 @@
       </div>
 
       <div class="card semantic-card">
-        <div class="cardhead"><div><h3>Semantic search</h3><p>Vector index over habit text · find events by meaning</p></div><span class="pill derived">VECTOR INDEX</span></div>
+        <div class="cardhead"><div><h3>Semantic search</h3><p>256-dim hashed trigrams · shared wording, not a pretrained model</p></div><span class="pill derived">VECTOR INDEX</span></div>
         <form class="semantic-form" id="semantic-form">
           <input id="semantic-q" placeholder="Try “coffee”, “walk” or “screen”" autocomplete="off" />
           <button class="btn small" type="submit">Search →</button>
@@ -2300,7 +2877,18 @@
               <button class="btn secondary small" id="relate-canvas-close" type="button">Back to console</button>
             </div>
           </div>
+          <div class="relate-legend" aria-label="Legend">
+            <span><i style="background:#b7a3f0"></i>Days</span>
+            <span><i style="background:#8fb6f5"></i>Sleep</span>
+            <span><i style="background:#f6a97e"></i>Habits</span>
+            <span><i style="background:#f28bb8"></i>Energy</span>
+            <span><i style="background:#6fd3ad"></i>Check-ins</span>
+            <span><i style="background:#6656c9"></i>Experiments</span>
+            <span><i style="background:#5cc4b0"></i>Evidence</span>
+            <span><i style="background:#ef8fa0"></i>Context</span>
+          </div>
           <div id="relate-graph-root" class="relate-graph-root"></div>
+          <div class="relate-node-panel" id="relate-node-panel" hidden></div>
         </aside>
       </div>`;
 
@@ -2339,6 +2927,7 @@
     if (importCta) importCta.addEventListener("click", openImportModal);
     bindPathExplorer();
     bindSemanticSearch();
+    bindAsk();
 
     const canvasClose = $("#relate-canvas-close");
     if (canvasClose) canvasClose.addEventListener("click", closeRelateGraph);
@@ -2498,6 +3087,12 @@
       state.evidence = await api("/api/insights/insight-caffeine-sleep-energy/evidence");
     } catch (_) {
       state.evidence = null;
+    }
+
+    try {
+      state.plan = await api("/api/next/plan");
+    } catch (_) {
+      state.plan = null;
     }
 
     if (!state.selectedId) {

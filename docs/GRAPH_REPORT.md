@@ -69,17 +69,17 @@ _Generated from `examples/demo.rl` by `scripts/graph_report.py`. Synthetic data.
 
 ### Association
 
-On days with afternoon caffeine, sleep onset was 45 minutes later on average (n=31 vs 55), and next-day energy was lower by 0.6 points. This is an association in your own data, not proof that caffeine caused the difference.
+On days when you had caffeine in the afternoon, you fell asleep 45 minutes later on average and felt slightly less energetic the next day (0.6 points lower). This suggests afternoon caffeine may affect your sleep, but it doesn't prove caffeine was the cause.
 
 - Window: 2026-09-12 to 2026-12-10
 - Caffeine days: 33 (31 with a sleep outcome)
 - No-caffeine days: 57 (55 with a sleep outcome)
-- Onset difference: 44.6 min (95% CI 30.9 to 58.8)
+- Onset difference: 44.6 min (likely range 30.9 to 58.8)
 - Energy difference: -0.64 points
 
 ### The experiment it led to
 
-Sleep onset moved 41 minutes earlier during the intervention (baseline 112 min after 22:00, intervention 71 min; 95% CI -67 to -15). Next-day energy changed by +0.6 points. Adherence was 88%. Confounders in the intervention window: high_stress, illness, late_exercise.
+Sleep onset moved 41 minutes earlier during the intervention (from 112 minutes after 10 PM to 71; likely range -67 to -15). Next-day energy changed by +0.6 points. Adherence was 88%. Confounders in the intervention window: high_stress, illness, late_exercise.
 
 - Status: **evaluated**
 - Baseline n: 14, intervention n: 18
