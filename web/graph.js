@@ -21,6 +21,14 @@
   const energyOf = (row) =>
     hasNextOutcome(row) ? row.nextEnergy : row.energy;
 
+  const onsetLabel = (v) => {
+    if (v == null) return "missing";
+    const total = 22 * 60 + Number(v);
+    const hh = Math.floor(total / 60) % 24;
+    const mm = Math.round(total % 60);
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  };
+
   function renderTimeline(container, days) {
     const rows = (days || [])
       .filter((d) => Number.isInteger(d.dayIndex))
@@ -30,125 +38,183 @@
       return;
     }
 
-    const W = 960;
-    const H = 330;
-    const ml = 52;
+    const W = 1000;
+    const H = 268;
+    const ml = 46;
     const mr = 18;
-    const mt = 18;
-    const topBottom = 170;
-    const bottomTop = 210;
-    const bottomBottom = 292;
+    const onsetTop = 26;
+    const onsetBottom = 136;
+    const energyTop = 176;
+    const energyBottom = 236;
 
     const minI = rows[0].dayIndex;
     const maxI = rows[rows.length - 1].dayIndex;
-    const x = (i) =>
-      ml + ((i - minI) / Math.max(1, maxI - minI)) * (W - ml - mr);
+    const x = (i) => ml + ((i - minI) / Math.max(1, maxI - minI)) * (W - ml - mr);
 
     const onsetValues = rows.map(onsetOf).filter((v) => v != null);
     const yMin = Math.max(0, Math.min(...onsetValues) - 20);
     const yMax = Math.max(...onsetValues) + 20;
-    const yOnset = (v) =>
-      topBottom - ((v - yMin) / Math.max(1, yMax - yMin)) * (topBottom - mt);
-
-    const yEnergy = (v) => bottomBottom - (v / 10) * (bottomBottom - bottomTop);
+    const yOnset = (v) => onsetBottom - ((v - yMin) / Math.max(1, yMax - yMin)) * (onsetBottom - onsetTop);
+    const yEnergy = (v) => energyBottom - (v / 10) * (energyBottom - energyTop);
 
     const parts = [];
     parts.push(
-      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep onset and next-day energy over time">`
+      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep onset and next-day energy across the evidence window">`
     );
+    parts.push(`<defs>
+      <linearGradient id="evOnsetGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#8a78ed" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#8a78ed" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="evEnergyGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f28bb8" stop-opacity="0.24"/>
+        <stop offset="100%" stop-color="#f28bb8" stop-opacity="0"/>
+      </linearGradient>
+    </defs>`);
 
-    // onset grid
-    for (let v = Math.ceil(yMin / 60) * 60; v <= yMax; v += 60) {
-      const yy = yOnset(v);
-      const label =
-        v === 0 ? "22:00" : v === 60 ? "23:00" : v === 120 ? "00:00" : v === 180 ? "01:00" : `${v}m`;
-      parts.push(
-        `<line x1="${ml}" y1="${yy}" x2="${W - mr}" y2="${yy}" stroke="#e2ddd2" stroke-dasharray="2 4" />`
-      );
-      parts.push(
-        `<text x="${ml - 8}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#66757a">${label}</text>`
-      );
-    }
+    // onset guides
+    [0, 60, 120, 180]
+      .filter((v) => v >= yMin && v <= yMax)
+      .forEach((v) => {
+        const yy = yOnset(v);
+        parts.push(`<line x1="${ml}" y1="${yy.toFixed(1)}" x2="${W - mr}" y2="${yy.toFixed(1)}" stroke="#ece6f4" stroke-dasharray="2 5" />`);
+        parts.push(`<text x="${ml - 8}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#a49db1">${onsetLabel(v)}</text>`);
+      });
 
-    // energy grid
-    for (let v = 2; v <= 10; v += 2) {
+    // energy guides
+    [2, 5, 8].forEach((v) => {
       const yy = yEnergy(v);
-      parts.push(
-        `<line x1="${ml}" y1="${yy}" x2="${W - mr}" y2="${yy}" stroke="#e2ddd2" stroke-dasharray="2 4" />`
-      );
-      parts.push(
-        `<text x="${ml - 8}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#66757a">${v}</text>`
-      );
-    }
+      parts.push(`<line x1="${ml}" y1="${yy.toFixed(1)}" x2="${W - mr}" y2="${yy.toFixed(1)}" stroke="#ece6f4" stroke-dasharray="2 5" />`);
+      parts.push(`<text x="${ml - 8}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#a49db1">${v}</text>`);
+    });
 
-    parts.push(
-      `<text x="${ml}" y="${mt - 4}" font-size="11" font-weight="700" fill="#66757a">NEXT-NIGHT SLEEP ONSET</text>`
-    );
-    parts.push(
-      `<text x="${ml}" y="${bottomTop - 14}" font-size="11" font-weight="700" fill="#66757a">NEXT-DAY ENERGY / 10</text>`
-    );
+    parts.push(`<text x="${ml}" y="${onsetTop - 8}" font-size="10" font-weight="800" letter-spacing="0.08em" fill="#8274c5">NEXT-NIGHT SLEEP ONSET</text>`);
+    parts.push(`<text x="${ml}" y="${energyTop - 10}" font-size="10" font-weight="800" letter-spacing="0.08em" fill="#c96b8f">NEXT-DAY ENERGY / 10</text>`);
 
-    // onset line
-    const linePoints = rows
-      .map((r) => {
-        const v = onsetOf(r);
-        return v == null ? null : `${x(r.dayIndex)},${yOnset(v)}`;
-      })
-      .filter(Boolean)
-      .join(" ");
-    parts.push(
-      `<polyline points="${linePoints}" fill="none" stroke="#0d7c6b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.75" />`
-    );
+    const areaPath = (getter, yFn, bottom) => {
+      const pts = rows
+        .filter((r) => getter(r) != null)
+        .map((r) => `${x(r.dayIndex).toFixed(1)},${yFn(getter(r)).toFixed(1)}`);
+      if (pts.length < 2) return "";
+      return `M${pts[0].split(",")[0]},${bottom} L${pts.join(" L")} L${pts[pts.length - 1].split(",")[0]},${bottom} Z`;
+    };
+    const linePath = (getter, yFn) => {
+      let d = "";
+      let drawing = false;
+      rows.forEach((r) => {
+        const v = getter(r);
+        if (v == null) {
+          drawing = false;
+          return;
+        }
+        d += `${drawing ? " L" : " M"}${x(r.dayIndex).toFixed(1)},${yFn(v).toFixed(1)}`;
+        drawing = true;
+      });
+      return d;
+    };
+
+    parts.push(`<path d="${areaPath(onsetOf, yOnset, onsetBottom)}" fill="url(#evOnsetGrad)" />`);
+    parts.push(`<path d="${areaPath(energyOf, yEnergy, energyBottom)}" fill="url(#evEnergyGrad)" />`);
+    parts.push(`<path d="${linePath(onsetOf, yOnset)}" fill="none" stroke="#7b6cdb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`);
+    parts.push(`<path d="${linePath(energyOf, yEnergy)}" fill="none" stroke="#e2779f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`);
+
+    // month labels
+    let lastMonth = "";
+    rows.forEach((r) => {
+      const month = r.date.slice(0, 7);
+      if (month === lastMonth) return;
+      lastMonth = month;
+      const label = new Date(r.date + "T00:00:00").toLocaleDateString(undefined, { month: "short" });
+      parts.push(`<text x="${x(r.dayIndex).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#a49db1">${esc(label)}</text>`);
+    });
 
     // points
     rows.forEach((r) => {
       const v = onsetOf(r);
       const e = energyOf(r);
-      const xx = x(r.dayIndex);
-      const color = r.caffeine ? "#b45309" : "#0d7c6b";
-      const tip = `${fmtDate(r.date)} · ${r.caffeine ? "afternoon caffeine" : "no afternoon caffeine"} · onset ${v == null ? "missing" : `${v}m`} · energy ${e == null ? "missing" : e}`;
+      const px = x(r.dayIndex);
+      const cls = r.caffeine ? "caf" : "nocaf";
       if (v != null) {
-        parts.push(
-          `<circle cx="${xx}" cy="${yOnset(v)}" r="${r.caffeine ? 4 : 3}" fill="${color}"><title>${esc(tip)}</title></circle>`
-        );
+        parts.push(`<circle class="ev-pt ${cls}" cx="${px.toFixed(1)}" cy="${yOnset(v).toFixed(1)}" r="3.6" data-i="${r.dayIndex}" />`);
       } else {
-        parts.push(
-          `<text x="${xx}" y="${topBottom + 12}" text-anchor="middle" font-size="11" fill="#9ca3af"><title>${esc(tip)}</title>×</text>`
-        );
+        parts.push(`<text x="${px.toFixed(1)}" y="${onsetBottom + 1}" text-anchor="middle" font-size="11" fill="#c9c2d8">×</text>`);
       }
       if (e != null) {
-        parts.push(
-          `<circle cx="${xx}" cy="${yEnergy(e)}" r="3" fill="${r.caffeine ? "#d97706" : "#4f46e5"}"><title>${esc(tip)}</title></circle>`
-        );
+        parts.push(`<circle class="ev-pt-e ${cls}" cx="${px.toFixed(1)}" cy="${yEnergy(e).toFixed(1)}" r="3" data-i="${r.dayIndex}" />`);
       }
     });
 
-    // x labels
-    const step = Math.max(1, Math.round(rows.length / 8));
-    rows.forEach((r, idx) => {
-      if (idx % step !== 0 && idx !== rows.length - 1) return;
-      parts.push(
-        `<text x="${x(r.dayIndex)}" y="${H - 12}" text-anchor="middle" font-size="10" fill="#66757a">${esc(fmtDate(r.date))}</text>`
-      );
-    });
-
-    // caffeine ticks along the baseline
-    rows.forEach((r) => {
-      if (!r.caffeine) return;
-      parts.push(
-        `<line x1="${x(r.dayIndex)}" y1="${H - 30}" x2="${x(r.dayIndex)}" y2="${H - 24}" stroke="#b45309" stroke-width="2" />`
-      );
-    });
-
+    parts.push(`<line id="ev-cursor" x1="${ml}" y1="${onsetTop}" x2="${ml}" y2="${energyBottom}" stroke="#a79ad4" stroke-width="1.2" stroke-dasharray="3 3" opacity="0" />`);
     parts.push("</svg>");
-    container.innerHTML =
-      parts.join("") +
-      `<div class="legend">
-        <span><i class="swatch" style="background:#b45309"></i>afternoon caffeine</span>
-        <span><i class="swatch" style="background:#0d7c6b"></i>no afternoon caffeine</span>
-        <span><i class="swatch" style="background:#4f46e5"></i>next-day energy</span>
-        <span>× missing outcome</span>
-      </div>`;
+
+    const pick = rows.filter((r) => r.caffeine).slice(-1)[0] || rows[rows.length - 1];
+    const detailHtml = (r) => {
+      const onset = onsetOf(r);
+      const energy = energyOf(r);
+      return `<div class="ev-detail-head">
+          <b>${esc(fmtDate(r.date))}</b>
+          <span class="ev-chip ${r.caffeine ? "caf" : "nocaf"}">${r.caffeine ? "afternoon caffeine" : "no afternoon caffeine"}</span>
+        </div>
+        <div class="ev-detail-grid">
+          <div><span>Next-night onset</span><b>${onsetLabel(onset)}</b></div>
+          <div><span>Next-day energy</span><b>${energy == null ? "missing" : `${energy} / 10`}</b></div>
+          <div><span>Habits</span><b>${esc((r.habits || []).join(", ") || "—")}</b></div>
+        </div>`;
+    };
+
+    container.innerHTML = `
+      <div class="ev-chart">${parts.join("")}<div class="ev-tip" hidden></div></div>
+      <div class="ev-legend">
+        <span><i class="ev-swatch caf"></i>caffeine day</span>
+        <span><i class="ev-swatch nocaf"></i>no caffeine</span>
+        <span><i class="ev-swatch missing"></i>missing outcome</span>
+        <span class="ev-legend-note">Hover a day to inspect it</span>
+      </div>
+      <div class="ev-detail">${detailHtml(pick)}</div>`;
+
+    const svg = container.querySelector("svg");
+    const tip = container.querySelector(".ev-tip");
+    const cursor = container.querySelector("#ev-cursor");
+    const detail = container.querySelector(".ev-detail");
+    if (!svg || !tip || !cursor || !detail) return;
+
+    const point = svg.createSVGPoint();
+    const nearest = (event) => {
+      point.x = event.clientX;
+      point.y = event.clientY;
+      const loc = point.matrixTransform(svg.getScreenCTM().inverse());
+      const target = minI + ((loc.x - ml) / (W - ml - mr)) * (maxI - minI);
+      return rows.reduce(
+        (best, row) => (Math.abs(row.dayIndex - target) < Math.abs(best.dayIndex - target) ? row : best),
+        rows[0]
+      );
+    };
+    const showTip = (event, row) => {
+      const onset = onsetOf(row);
+      const energy = energyOf(row);
+      tip.innerHTML = `<b>${esc(fmtDate(row.date))}</b><span>${row.caffeine ? "afternoon caffeine" : "no caffeine"}</span><span>onset ${onsetLabel(onset)} · energy ${energy == null ? "missing" : energy}</span>`;
+      tip.hidden = false;
+      const rect = container.getBoundingClientRect();
+      let left = event.clientX - rect.left + 14;
+      if (left + 190 > rect.width) left = event.clientX - rect.left - 200;
+      tip.style.left = `${Math.max(8, left)}px`;
+      tip.style.top = `${Math.max(8, event.clientY - rect.top - 8)}px`;
+    };
+
+    svg.addEventListener("mousemove", (event) => {
+      const row = nearest(event);
+      cursor.setAttribute("x1", x(row.dayIndex).toFixed(1));
+      cursor.setAttribute("x2", x(row.dayIndex).toFixed(1));
+      cursor.setAttribute("opacity", "1");
+      showTip(event, row);
+    });
+    svg.addEventListener("mouseleave", () => {
+      tip.hidden = true;
+      cursor.setAttribute("opacity", "0");
+    });
+    svg.addEventListener("click", (event) => {
+      detail.innerHTML = detailHtml(nearest(event));
+    });
   }
 
   function renderEvidenceTable(container, days) {

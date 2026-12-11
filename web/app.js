@@ -68,6 +68,239 @@
     return path.split(/[\\/]/).pop();
   };
 
+  /* ---------------- modal + toast ---------------- */
+
+  let toastTimer = null;
+  function toast(message) {
+    const el = $("#toast");
+    if (!el) return;
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function openModal(html) {
+    const modal = $("#modal");
+    const box = $("#modal-box");
+    if (!modal || !box) return;
+    box.innerHTML = html;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    requestAnimationFrame(() => modal.classList.add("open"));
+    box.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", closeModal));
+    const focusable = box.querySelector("input:not([type=date]), select, textarea, button");
+    if (focusable) setTimeout(() => focusable.focus({ preventScroll: true }), 80);
+  }
+
+  function closeModal() {
+    const modal = $("#modal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    document.body.classList.remove("modal-open");
+    setTimeout(() => {
+      if (!modal.classList.contains("open")) modal.hidden = true;
+    }, 180);
+  }
+
+  async function checkinDateFor(id) {
+    try {
+      const detail =
+        state.detail && state.detail.id === id ? state.detail : await api(`/api/experiments/${encodeURIComponent(id)}`);
+      const key = String(detail.status || "").includes("baseline") ? "baseline" : "intervention";
+      const phase =
+        (detail.phasesDetail && (detail.phasesDetail[key] || detail.phasesDetail.intervention || detail.phasesDetail.baseline)) ||
+        null;
+      const days = (phase && phase.days) || [];
+      if (days.length) return days[days.length - 1].date;
+      return detail.endDate || (state.today && state.today.date) || "";
+    } catch (_) {
+      return (state.today && state.today.date) || "";
+    }
+  }
+
+  async function openCheckinModal(experimentId, status = "done") {
+    const experiments = state.experiments || [];
+    if (!experiments.length) {
+      openModal(`
+        <div class="modal-head"><div><div class="eyebrow">Check in</div><h3 id="modal-title">No experiment yet</h3><p>Create a small experiment first, then check in to it.</p></div><button class="modal-x" data-close aria-label="Close">×</button></div>
+        <div class="modal-actions"><button class="btn secondary" data-close>Close</button><button class="btn" data-goto-experiments>Go to experiments</button></div>`);
+      const go = $("#modal-box [data-goto-experiments]");
+      if (go) go.addEventListener("click", () => { closeModal(); showPage("experiments"); });
+      return;
+    }
+    const preferred =
+      experiments.find((exp) => exp.id === experimentId) ||
+      experiments.find((exp) => ["baseline_in_progress", "intervention_in_progress"].includes(exp.status)) ||
+      experiments[0];
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Check in</div><h3 id="modal-title">How did today go?</h3><p>One tap, stored in the same Relate graph.</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <div class="fields">
+        <div class="field full"><label>Experiment</label><select id="ci-experiment">${experiments
+          .map(
+            (exp) =>
+              `<option value="${esc(exp.id)}" ${exp.id === preferred.id ? "selected" : ""}>${esc(exp.name)} · ${esc(
+                String(exp.status || "").replaceAll("_", " ")
+              )}</option>`
+          )
+          .join("")}</select></div>
+        <div class="field"><label>Date</label><input id="ci-date" type="date" value="${esc(
+          (state.today && state.today.date) || ""
+        )}" /></div>
+        <div class="field"><label>Status</label>
+          <div class="ci-status" id="ci-status">
+            <button type="button" data-status="done" class="${status === "done" ? "on" : ""}">Done</button>
+            <button type="button" data-status="skipped" class="${status === "skipped" ? "on" : ""}">Skipped</button>
+            <button type="button" data-status="unknown" class="${status === "unknown" ? "on" : ""}">Unknown</button>
+          </div>
+        </div>
+        <div class="field full"><label>Notes (optional)</label><input id="ci-notes" placeholder="Anything worth noting?" /></div>
+      </div>
+      <div class="modal-actions"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="ci-save">Save check-in</button></div>`);
+
+    let chosen = status;
+    const statusBox = $("#ci-status");
+    statusBox.querySelectorAll("[data-status]").forEach((button) => {
+      button.addEventListener("click", () => {
+        chosen = button.dataset.status;
+        statusBox.querySelectorAll("[data-status]").forEach((item) => item.classList.toggle("on", item === button));
+      });
+    });
+
+    const dateInput = $("#ci-date");
+    const expSelect = $("#ci-experiment");
+    dateInput.value = await checkinDateFor(preferred.id);
+    expSelect.addEventListener("change", async () => {
+      dateInput.value = await checkinDateFor(expSelect.value);
+    });
+
+    $("#ci-save").addEventListener("click", async () => {
+      const button = $("#ci-save");
+      button.disabled = true;
+      button.textContent = "Saving…";
+      try {
+        await api(`/api/experiments/${encodeURIComponent(expSelect.value)}/checkins`, {
+          method: "POST",
+          body: JSON.stringify({
+            date: dateInput.value,
+            status: chosen,
+            adherence: chosen === "done" ? true : chosen === "skipped" ? false : null,
+            notes: ($("#ci-notes") && $("#ci-notes").value) || "",
+          }),
+        });
+        const savedDate = dateInput.value;
+        closeModal();
+        toast(`Check-in saved · ${chosen} · ${savedDate}`);
+        await loadData();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = "Save check-in";
+        toast(`Could not save: ${error.message}`);
+      }
+    });
+  }
+
+  function openPatternModal() {
+    const p = state.pattern;
+    if (!p) {
+      toast("No pattern available yet.");
+      return;
+    }
+    const ci =
+      p.ciOnset && p.ciOnset.low != null
+        ? `95% CI ${fmtNumber(p.ciOnset.low)} to ${fmtNumber(p.ciOnset.high)} min`
+        : "";
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Observed association</div><h3 id="modal-title">Afternoon caffeine and sleep</h3><p>${esc(
+          p.window.startDate
+        )} → ${esc(p.window.endDate)} · ${p.window.nDays} days</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <p class="modal-copy">${esc(p.summary)}</p>
+      <div class="modal-stats">
+        <div><span>Onset difference</span><b>${p.deltaOnsetMin > 0 ? "+" : ""}${fmtNumber(p.deltaOnsetMin)} min</b><small>${esc(ci)}</small></div>
+        <div><span>Energy difference</span><b>${p.deltaEnergy > 0 ? "+" : ""}${fmtNumber(p.deltaEnergy, 1)}</b><small>next-day</small></div>
+        <div><span>Sample</span><b>${p.n.onsetCaffeine} vs ${p.n.onsetNoCaffeine}</b><small>days with sleep</small></div>
+        <div><span>Missing</span><b>${p.missing} days</b><small>excluded, not zero</small></div>
+      </div>
+      <div class="modal-note"><b>Not causal.</b> ${esc(
+        (p.limitations || []).join(" · ") || "Travel, illness, late exercise and stress can all move sleep."
+      )}</div>
+      <div class="modal-actions"><button class="btn secondary" data-close>Close</button><button class="btn" data-open-evidence>Open Evidence →</button></div>`);
+    const openEvidence = $("#modal-box [data-open-evidence]");
+    if (openEvidence)
+      openEvidence.addEventListener("click", () => {
+        closeModal();
+        showPage("evidence");
+      });
+  }
+
+  function openHypothesisModal(id) {
+    const item = (state.next || []).find((entry) => entry.id === id) || (state.next || [])[0];
+    if (!item) {
+      toast("No untested hypothesis yet.");
+      return;
+    }
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Untested hypothesis</div><h3 id="modal-title">${esc(item.statement)}</h3><p>From your own data · not yet tested</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-note">${esc((item.reasons || []).join(" · "))}</div>
+      <p class="modal-copy">Testing this creates a baseline and an intervention in the same graph, with the plan locked before the data.</p>
+      <div class="modal-actions"><button class="btn secondary" data-close>Not now</button><button class="btn" data-design>Design this experiment →</button></div>`);
+    const design = $("#modal-box [data-design]");
+    if (design)
+      design.addEventListener("click", () => {
+        closeModal();
+        showPage("experiments");
+        prefillExperiment(item.statement);
+      });
+  }
+
+  function openResultModal(result, name, experimentId) {
+    const delta = result.deltaOnsetMin;
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Experiment evaluated</div><h3 id="modal-title">${esc(result.status || "result")}</h3><p>${esc(name || "")}</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <div class="modal-stats">
+        <div><span>Onset change</span><b>${delta == null ? "—" : `${delta > 0 ? "+" : ""}${fmtNumber(delta)} min`}</b><small>${
+          result.ciLow == null ? "" : `95% CI ${fmtNumber(result.ciLow)} to ${fmtNumber(result.ciHigh)}`
+        }</small></div>
+        <div><span>Adherence</span><b>${result.adherenceRate == null ? "—" : `${Math.round(result.adherenceRate * 100)}%`}</b><small>check-ins</small></div>
+      </div>
+      <p class="modal-copy">${esc(result.summary || "The result is stored in the graph.")}</p>
+      <div class="modal-actions"><button class="btn secondary" data-close>Close</button><button class="btn" data-view-graph>View in graph →</button></div>`);
+    const view = $("#modal-box [data-view-graph]");
+    if (view)
+      view.addEventListener("click", () => {
+        closeModal();
+        if (experimentId) centerNode(experimentId);
+      });
+  }
+
+  function openGraphHelpModal() {
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Graph guide</div><h3 id="modal-title">Explore your wellness graph</h3><p>One Relate store, drawn as time.</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <ul class="modal-list">
+        <li><b>Drag</b> to orbit and <b>scroll</b> to zoom. <b>Top</b> gives a plan view.</li>
+        <li><b>Click any node</b> for a popover with its properties and relationships.</li>
+        <li><b>Layers</b> toggles groups such as sleep, habits, energy and experiments.</li>
+        <li><b>Search</b> in the top bar jumps straight to a day, habit or experiment.</li>
+        <li><b>Relate →</b> runs read-only Cypher against the same file.</li>
+      </ul>
+      <div class="modal-actions"><button class="btn" data-close>Got it</button></div>`);
+  }
+
   const avg = (values) => {
     const valid = values.filter((v) => v != null && !Number.isNaN(v));
     if (!valid.length) return null;
@@ -130,15 +363,30 @@
       button.addEventListener("click", () => showPage(button.dataset.page));
     });
 
-    $("#checkin-shortcut").addEventListener("click", () => {
-      showPage("today");
-      const card = $("#today-experiment");
-      if (card) {
-        card.scrollIntoView({ behavior: "smooth", block: "center" });
-        card.classList.add("flash");
-        setTimeout(() => card.classList.remove("flash"), 2200);
+    $("#checkin-shortcut").addEventListener("click", () => openCheckinModal());
+
+    document.addEventListener("click", (event) => {
+      const openCheckin = event.target.closest("[data-open-checkin]");
+      if (openCheckin) {
+        openCheckinModal(openCheckin.dataset.experiment || null, openCheckin.dataset.status || "done");
+        return;
+      }
+      const hypothesis = event.target.closest("[data-open-hypothesis]");
+      if (hypothesis) {
+        openHypothesisModal(hypothesis.dataset.openHypothesis);
+        return;
+      }
+      if (event.target.closest("[data-open-pattern]")) {
+        openPatternModal();
       }
     });
+
+    const modal = $("#modal");
+    if (modal) {
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) closeModal();
+      });
+    }
 
     $("#graph-search").addEventListener("input", onSearchInput);
     $("#graph-search").addEventListener("keydown", onSearchKey);
@@ -153,11 +401,16 @@
     document.addEventListener("keydown", (event) => {
       const tag = (event.target.tagName || "").toLowerCase();
       const typing = tag === "input" || tag === "textarea" || tag === "select";
-      if (event.key === "/" && !typing) {
+      const modal = $("#modal");
+      const modalOpen = modal && !modal.hidden;
+      if (event.key === "/" && !typing && !modalOpen) {
         event.preventDefault();
         $("#graph-search").focus();
       }
-      if (event.key === "Escape") hideSearch();
+      if (event.key === "Escape") {
+        hideSearch();
+        if (modalOpen) closeModal();
+      }
     });
   }
 
@@ -173,6 +426,7 @@
     const valid = ["today", "evidence", "experiments", "graph", "relate"];
     if (!valid.includes(name)) return;
     state.page = name;
+    document.body.dataset.page = name;
     $$(".page").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
     $$("[data-page]").forEach((button) =>
       button.classList.toggle("active", button.dataset.page === name)
@@ -199,7 +453,23 @@
     if (state.graphView) return;
     const root = $("#graph-root");
     if (!root || !state.graph) return;
-    state.graphView = WellLoop3D.render(root, state.graph, { source: "examples/demo.rl" });
+    state.graphView = WellLoop3D.render(root, state.graph, {
+      source: "examples/demo.rl",
+      relate: state.health?.relate || "",
+      onAction: (action, id) => {
+        if (action === "relate") {
+          showPage("relate");
+        } else if (action === "help") {
+          openGraphHelpModal();
+        } else if (action === "experiment") {
+          showPage("experiments");
+          if (id) selectExperiment(id);
+        } else if (action === "evidence") {
+          showPage("evidence");
+        }
+      },
+    });
+    root.__wellloopView = state.graphView;
   }
 
   function focusNode(id) {
@@ -466,7 +736,7 @@
           <h1>Good morning.</h1>
           <p class="sub">A gentle check-in with the signals that shape how you feel.</p>
         </div>
-        <button class="btn" type="button" data-go="experiments">＋ &nbsp; Check in with yourself</button>
+        <button class="btn" type="button" data-open-checkin>＋ &nbsp; Check in with yourself</button>
       </div>
 
       <div class="hero">
@@ -568,7 +838,7 @@
               ? `n=${state.pattern.n.onsetCaffeine} vs ${state.pattern.n.onsetNoCaffeine} · ${state.pattern.missing} incomplete days.`
               : "Small synthetic sample."
           }</div>
-          <button class="link" type="button" data-go="evidence">Explore this pattern →</button>
+          <button class="link" type="button" data-open-pattern>Explore this pattern →</button>
         </div>
       </div>
 
@@ -614,7 +884,9 @@
 
     bindGo(root);
     $$("[data-checkin]", root).forEach((button) => {
-      button.addEventListener("click", () => submitCheckin(active, button.dataset.checkin));
+      button.addEventListener("click", () =>
+        openCheckinModal(active ? active.id : null, button.dataset.checkin)
+      );
     });
   }
 
@@ -738,17 +1010,25 @@
       p.ciOnset && p.ciOnset.low != null
         ? `95% CI ${fmtNumber(p.ciOnset.low)} to ${fmtNumber(p.ciOnset.high)} min`
         : "";
-    const insightCards = state.insights
-      .map(
-        (insight) => `
-        <div class="pattern" style="margin-bottom:9px">
-          <span class="tag">${esc(insight.type || "insight")}</span>
-          <b>${esc(insight.summary.split(".")[0])}.</b>
-          <p>${esc(insight.summary)}</p>
-          <div class="row mt-8">${statusPill(insight.claimType || insight.status)}</div>
+    const next = state.next[0];
+    const resultInsight =
+      state.insights.find((insight) => String(insight.claimType || "").includes("experiment")) ||
+      state.insights[0];
+    const nextCard = next
+      ? `<div class="card nexttest">
+          <div class="cardhead"><div><h3>What to test next</h3><p>An untested hypothesis</p></div><span class="pill indigo">next</span></div>
+          <p class="next-statement">${esc(next.statement)}</p>
+          <p class="note mt-8">${esc((next.reasons || []).join(" · "))}</p>
+          <button class="btn small mt-12" type="button" data-open-hypothesis="${esc(next.id)}">Design this experiment →</button>
         </div>`
-      )
-      .join("");
+      : `<div class="card nexttest"><p class="note">No untested hypothesis yet.</p></div>`;
+    const resultCard = resultInsight
+      ? `<div class="card resultmini">
+          <div class="cardhead"><div><h3>Stored experiment</h3><p>Locked plan, same graph</p></div><span class="badge teal">${esc(resultInsight.status || "stored")}</span></div>
+          <p class="note">${esc(resultInsight.summary)}</p>
+          <button class="btn secondary small mt-12" type="button" data-go="experiments">Open experiment →</button>
+        </div>`
+      : `<div class="card resultmini"><p class="note">No experiment result yet.</p></div>`;
 
     root.innerHTML = `
       <div class="head">
@@ -782,33 +1062,24 @@
         </div>
       </div>
 
-      <div class="content grid">
-        <div class="card">
-          <div class="cardhead"><div><h3>What this is not</h3><p>Keep the claim honest</p></div></div>
-          <p class="note">This is an observational comparison. Travel, illness, late exercise and stress can all move sleep and energy. The app never turns this association into a causal claim.</p>
-        </div>
-        <div class="card">
-          <div class="cardhead"><div><h3>Next test</h3><p>What to try next</p></div></div>
-          ${
-            state.next.length
-              ? `<p class="note"><b>${esc(state.next[0].statement)}</b></p>
-                 <p class="note mt-8">${esc((state.next[0].reasons || []).join(" · "))}</p>
-                 <button class="btn secondary small mt-12" type="button" data-use-hypothesis="${esc(state.next[0].id)}">Design this experiment</button>`
-              : `<p class="note">No untested hypothesis.</p>`
-          }
-        </div>
-        <div class="card">
-          <div class="cardhead"><div><h3>Experiment results</h3><p>Stored in the same graph</p></div></div>
-          ${insightCards || `<p class="note">No experiment result yet.</p>`}
-        </div>
+      <div class="honesty-bar">
+        <span class="honesty-dot"></span>
+        <p><b>Observational, not causal.</b> Travel, illness, late exercise and stress can all move sleep and energy. This association is never turned into a causal claim.</p>
+        <span class="badge indigo">association, not proof</span>
       </div>
 
-      <div class="card">
-        <div class="cardhead">
-          <div><h3>Your evidence path</h3><p>Every point is a day in the graph · SUPPORTED_BY → CONTAINS → Day</p></div>
-          <span class="badge">${state.evidence ? state.evidence.days.length : 0} days</span>
+      <div class="evidence-layout">
+        <div class="card path-card">
+          <div class="cardhead">
+            <div><h3>Your evidence path</h3><p>Every point is a day · hover to inspect, click to pin</p></div>
+            <span class="badge">${state.evidence ? state.evidence.days.length : 0} days</span>
+          </div>
+          <div class="timeline-wrap" id="evidence-timeline"></div>
         </div>
-        <div class="timeline-wrap" id="evidence-timeline" style="border:0;background:transparent;padding:0"></div>
+        <div class="evidence-side">
+          ${nextCard}
+          ${resultCard}
+        </div>
       </div>
 
       <details class="card" id="evidence-records" style="margin-top:14px">
@@ -829,13 +1100,6 @@
       });
     }
     bindGo(root);
-    $$("[data-use-hypothesis]", root).forEach((button) => {
-      button.addEventListener("click", () => {
-        const item = state.next.find((entry) => entry.id === button.dataset.useHypothesis);
-        showPage("experiments");
-        prefillExperiment(item ? item.statement : "");
-      });
-    });
   }
 
   /* ---------------- experiments ---------------- */
@@ -955,7 +1219,7 @@
         <p class="note mt-8">${esc(result.summary || "Evaluate when the intervention window has enough complete days.")}</p>
         <div class="row mt-12">
           <button class="btn small" id="evaluate" type="button">Evaluate now</button>
-          <a class="btn secondary small" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Export card</a>
+          <a class="btn secondary small" id="export-card" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Export card</a>
           <button class="btn secondary small" id="focus-experiment" type="button">Focus in graph</button>
         </div>
         <p class="error" id="evaluate-error"></p>
@@ -987,7 +1251,11 @@
       evaluate.addEventListener("click", async () => {
         evaluate.disabled = true;
         try {
-          await api(`/api/experiments/${encodeURIComponent(detail.id)}/evaluate`, { method: "POST" });
+          const result = await api(`/api/experiments/${encodeURIComponent(detail.id)}/evaluate`, {
+            method: "POST",
+          });
+          toast("Evaluation stored");
+          openResultModal(result, detail.name, detail.id);
           await loadData();
         } catch (error) {
           $("#evaluate-error").textContent = error.message;
@@ -995,6 +1263,11 @@
           evaluate.disabled = false;
         }
       });
+    }
+
+    const exportCard = $("#export-card");
+    if (exportCard) {
+      exportCard.addEventListener("click", () => toast("Preparing the Markdown card…"));
     }
 
     const focus = $("#focus-experiment");
@@ -1017,6 +1290,7 @@
               notes: data.get("notes") || "",
             }),
           });
+          toast("Check-in saved");
           await loadData();
         } catch (error) {
           $("#checkin-error").textContent = error.message;
@@ -1096,10 +1370,37 @@
       relCounts[link.type] = (relCounts[link.type] || 0) + 1;
     });
     const rels = Object.entries(relCounts).sort((a, b) => b[1] - a[1]);
-    const propertyKeys = new Set();
+    const propCounts = {};
     (state.graph?.nodes || []).forEach((node) =>
-      Object.keys(node.props || {}).forEach((key) => propertyKeys.add(key))
+      Object.keys(node.props || {}).forEach((key) => {
+        propCounts[key] = (propCounts[key] || 0) + 1;
+      })
     );
+    const props = Object.entries(propCounts).sort((a, b) => b[1] - a[1]);
+    const storeLabel = dbLabel(state.health ? state.health.db : "examples/demo.rl");
+
+    const bars = (rows) => {
+      const max = Math.max(1, ...rows.map((row) => row.count));
+      return `<div class="schema-list">${rows
+        .map(
+          (row) => `<div class="schema-row">
+            <span class="schema-name">${esc(row.name)}</span>
+            <span class="schema-bar"><i style="width:${Math.max(6, (row.count / max) * 100)}%"></i></span>
+            <b>${row.count}</b>
+          </div>`
+        )
+        .join("")}</div>`;
+    };
+
+    const schemaFor = (tab) => {
+      if (tab === "rels") {
+        return bars(rels.map(([name, count]) => ({ name, count })));
+      }
+      if (tab === "props") {
+        return bars(props.map(([name, count]) => ({ name, count })));
+      }
+      return bars(labels.map((row) => ({ name: row.label, count: row.count })));
+    };
 
     root.innerHTML = `
       <div class="head">
@@ -1108,65 +1409,82 @@
           <h1>The graph underneath.</h1>
           <p class="sub">One local Relate store holds the daily context, the experiment lifecycle and the evidence chain.</p>
         </div>
-        <button class="btn" type="button" data-go="graph">Open the graph →</button>
-      </div>
-
-      <div class="relate-grid">
-        <div class="card accent">
-          <div class="cardhead"><div><h3>One file. No server.</h3><p>Single-file mode</p></div><span class="pill derived">Relate ${esc(state.health?.relate || "")}</span></div>
-          <p class="note">One person's daily aggregates fit in memory. One file is portable, inspectable, easy to back up and easy to delete.</p>
-          <div class="metrics mt-12" style="grid-template-columns:1fr 1fr">
-            <div class="metric"><div class="metrichead">Nodes</div><div class="value">${state.health ? state.health.nodes : "—"}</div></div>
-            <div class="metric"><div class="metrichead">Relationships</div><div class="value">${state.health ? state.health.relationships : "—"}</div></div>
-            <div class="metric"><div class="metrichead">Labels</div><div class="value">${labels.length}</div></div>
-            <div class="metric"><div class="metrichead">Relationship types</div><div class="value">${rels.length}</div></div>
-          </div>
-          <p class="note mt-12"><code>${esc(dbLabel(state.health ? state.health.db : "examples/demo.rl"))}</code></p>
-        </div>
-
-        <div class="card">
-          <div class="cardhead"><div><h3>Node labels</h3><p>What the graph is made of</p></div><span class="badge teal">${labels.reduce((sum, row) => sum + row.count, 0)} nodes</span></div>
-          <table>
-            <thead><tr><th>Label</th><th>Nodes</th></tr></thead>
-            <tbody>${labels.map((row) => `<tr><td>${esc(row.label)}</td><td>${row.count}</td></tr>`).join("")}</tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <div class="cardhead"><div><h3>Relationship types</h3><p>Edges that make this a graph</p></div><span class="badge teal">${rels.reduce((sum, [, count]) => sum + count, 0)} edges</span></div>
-          <table>
-            <thead><tr><th>Type</th><th>Count</th></tr></thead>
-            <tbody>${rels.map(([type, count]) => `<tr><td>${esc(type)}</td><td>${count}</td></tr>`).join("")}</tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <div class="cardhead"><div><h3>The temporal rule</h3><p>Why next-day questions work</p></div></div>
-          <p class="note">A sleep session belongs to the <b>wake-up day</b>, so “caffeine today → sleep tonight → energy tomorrow” is a real path.</p>
-          <p class="note mt-8"><code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code></p>
-          <p class="note mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code>.</p>
-          <div class="eyebrow mt-16">Property keys · ${propertyKeys.size}</div>
-          <p class="note mt-8">${Array.from(propertyKeys).sort().map((key) => `<code>${esc(key)}</code>`).join(" ")}</p>
+        <div class="head-actions">
+          <span class="pill derived">Relate ${esc(state.health?.relate || "")}</span>
+          <button class="btn" type="button" data-go="graph">Open the graph →</button>
         </div>
       </div>
 
-      <div class="card console-card">
-        <div class="console-head">
-          <div>
-            <div class="eyebrow">Relate console</div>
-            <h3>Query the graph.</h3>
-            <p>Read-only Cypher presets against the same <code>examples/demo.rl</code> file.</p>
+      <div class="relate-stats">
+        <div class="rstat"><span>Nodes</span><b>${state.health ? state.health.nodes : "—"}</b></div>
+        <div class="rstat"><span>Relationships</span><b>${state.health ? state.health.relationships : "—"}</b></div>
+        <div class="rstat"><span>Labels</span><b>${labels.length}</b></div>
+        <div class="rstat"><span>Relationship types</span><b>${rels.length}</b></div>
+        <div class="rstat wide"><span>Store file</span><b class="mono">${esc(storeLabel)}</b></div>
+      </div>
+
+      <div class="relate-layout">
+        <div class="card schema-card">
+          <div class="cardhead"><div><h3>Schema</h3><p>The shape of the store</p></div><span class="badge teal">${labels.length} labels</span></div>
+          <div class="seg" id="schema-tabs">
+            <button type="button" class="on" data-tab="labels">Labels</button>
+            <button type="button" data-tab="rels">Relationships</button>
+            <button type="button" data-tab="props">Properties</button>
+          </div>
+          <div id="schema-body" class="schema-body">${schemaFor("labels")}</div>
+          <div class="schema-rule">
+            <div class="eyebrow">Temporal rule</div>
+            <p>A sleep session belongs to the <b>wake-up day</b>, so caffeine today → sleep tonight → energy tomorrow is a real path.</p>
+            <code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code>
+            <p class="mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code></p>
           </div>
         </div>
-        <div class="console-body">
-          <div id="relate-queries" class="query-list"></div>
-          <div class="query-output">
-            <pre id="relate-cypher" class="query-cypher"></pre>
-            <div id="relate-meta" class="query-meta"></div>
-            <div id="relate-table" class="query-table"></div>
+
+        <div class="card console-card">
+          <div class="console-head">
+            <div>
+              <div class="eyebrow">Relate console</div>
+              <h3>Query the graph.</h3>
+              <p>Read-only Cypher presets against the same <code>${esc(storeLabel)}</code> file.</p>
+            </div>
+            <span class="pill">read-only</span>
+          </div>
+          <div class="console-body">
+            <div id="relate-queries" class="query-list"></div>
+            <div class="query-output">
+              <div class="query-bar">
+                <pre id="relate-cypher" class="query-cypher"></pre>
+                <button id="copy-query" class="btn ghost small" type="button">Copy</button>
+              </div>
+              <div id="relate-meta" class="query-meta"></div>
+              <div id="relate-table" class="query-table"></div>
+            </div>
           </div>
         </div>
       </div>`;
+
+    const schemaBody = $("#schema-body");
+    $$("#schema-tabs [data-tab]").forEach((button) => {
+      button.addEventListener("click", () => {
+        $$("#schema-tabs [data-tab]").forEach((item) => item.classList.toggle("on", item === button));
+        schemaBody.innerHTML = schemaFor(button.dataset.tab);
+      });
+    });
+
+    const copy = $("#copy-query");
+    if (copy) {
+      copy.addEventListener("click", async () => {
+        const text = $("#relate-cypher")?.textContent || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          copy.textContent = "Copied";
+          toast("Query copied");
+          setTimeout(() => (copy.textContent = "Copy"), 1200);
+        } catch (_) {
+          copy.textContent = "Select manually";
+        }
+      });
+    }
 
     renderQueryList();
     bindGo(root);
@@ -1285,7 +1603,10 @@
     }
 
     $("#top-date").textContent = today ? `Today, ${fmtShortDate(today.date)}` : "Today";
-    $("#graph-sub").textContent = `${health.nodes} nodes · ${health.relationships} relationships · Relate ${health.relate} · one file`;
+    const graphSub = $("#graph-sub");
+    if (graphSub) {
+      graphSub.textContent = `${health.nodes} nodes · ${health.relationships} relationships · Relate ${health.relate} · one file`;
+    }
 
     buildSearchIndex();
     renderToday();

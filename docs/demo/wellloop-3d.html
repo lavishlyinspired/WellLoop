@@ -163,6 +163,29 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
   const GROUP_BY_LABEL = {};
   GROUPS.forEach((group) => group.labels.forEach((label) => (GROUP_BY_LABEL[label] = group.id)));
 
+  const GROUP_COLOR = {
+    days: COLORS.Day,
+    sleep: COLORS.SleepSession,
+    habits: COLORS.HabitEvent,
+    energy: COLORS.MoodEntry,
+    checkins: COLORS.CheckIn,
+    experiments: COLORS.Experiment,
+    evidence: COLORS.EvidenceWindow,
+    context: COLORS.Confounder,
+  };
+
+  const ICON = {
+    fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>',
+    top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12.5l8 4.5 8-4.5M4 17l8 4.5 8-4.5"/></svg>',
+    labels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h10M4 12h7M4 18h10"/><path d="M16.5 9.5L19 17l2.5-7.5M17.4 14.4h3.2"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+    layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>',
+    help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1 1-1.1 1.7v.4"/><path d="M12 17.2h.01"/></svg>',
+  };
+
   const META_LABELS = new Set([
     "Person",
     "Experiment",
@@ -183,57 +206,62 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     color:#302d3a;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   .wl3d-root::before { content:""; position:absolute; inset:0; pointer-events:none;
-    background-image: radial-gradient(rgba(138,120,237,.16) 1px, transparent 1px);
-    background-size: 36px 36px; opacity:.35;
+    background-image: radial-gradient(rgba(138,120,237,.15) 1px, transparent 1px);
+    background-size: 36px 36px; opacity:.34;
     mask-image: radial-gradient(circle at 55% 45%, black, transparent 82%); }
   .wl3d-canvas { position:absolute; inset:0; }
   .wl3d-canvas canvas { display:block; }
-  .wl3d-toolbar, .wl3d-filters, .wl3d-legend, .wl3d-stats, .wl3d-hint, .wl3d-inspector {
-    position:absolute; z-index:5; }
-  .wl3d-toolbar { top:16px; left:16px; display:flex; gap:6px; align-items:center;
-    padding:7px; border-radius:14px;
-    background:rgba(255,253,253,.9); border:1px solid #ece6f1;
-    backdrop-filter: blur(14px);
-    box-shadow: 0 12px 34px rgba(68,54,100,.10); }
-  .wl3d-toolbar button { appearance:none; border:0; background:transparent; color:#6a6478;
-    font:600 12.5px/1 Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing:.01em;
-    padding:9px 11px; border-radius:9px; cursor:pointer; transition: all .16s ease; }
-  .wl3d-toolbar button:hover { color:#302d3a; background:#f2edfa; }
-  .wl3d-toolbar button.active { color:#fff; background:linear-gradient(120deg,#7668dc,#5d69ee);
-    box-shadow: 0 6px 16px rgba(102,86,201,.32); }
-  .wl3d-toolbar .sep { width:1px; height:20px; background:#ece6f1; margin:0 3px; }
-  .wl3d-filters { top:70px; left:16px; display:flex; flex-wrap:wrap; gap:7px;
-    max-width:min(560px, calc(100% - 32px)); }
-  .wl3d-chip { appearance:none; cursor:pointer; border:1px solid #e7e0f0;
-    background:rgba(255,253,253,.86); color:#7a748a;
-    font:600 12px/1 Inter, ui-sans-serif, system-ui, sans-serif;
-    padding:8px 12px; border-radius:999px; backdrop-filter: blur(10px);
-    transition: all .16s ease; box-shadow: 0 4px 14px rgba(68,54,100,.05); }
-  .wl3d-chip:hover { color:#302d3a; border-color:#d8ccf0; }
-  .wl3d-chip.on { color:#5a4bb0; border-color:#cfc0f2; background:#eee8ff; }
-  .wl3d-chip.off { opacity:.42; }
-  .wl3d-stats { top:18px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:9px;
-    padding:9px 15px; border-radius:999px; background:rgba(255,253,253,.86);
-    border:1px solid #ece6f1; backdrop-filter: blur(14px);
-    box-shadow: 0 10px 26px rgba(68,54,100,.08);
-    font:600 12px/1 Inter, ui-sans-serif, system-ui, sans-serif; color:#898493;
-    letter-spacing:.02em; white-space:nowrap; }
-  .wl3d-stats b { color:#302d3a; font-weight:700; }
-  .wl3d-stats em { font-style:normal; color:#6859b5; text-transform:uppercase; letter-spacing:.09em; font-size:11px; }
-  .wl3d-stats .wl3d-source { color:#a49db1; font-weight:500; }
-  .wl3d-legend { left:16px; bottom:16px; display:flex; flex-wrap:wrap; gap:8px 14px;
-    max-width:min(640px, calc(100% - 32px));
-    padding:12px 14px; border-radius:14px; background:rgba(255,253,253,.86);
-    border:1px solid #ece6f1; backdrop-filter: blur(14px);
-    box-shadow: 0 10px 26px rgba(68,54,100,.07);
-    font-size:12px; color:#5f596e; }
-  .wl3d-legend span { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
-  .wl3d-legend i { width:11px; height:11px; border-radius:50%; display:inline-block;
-    box-shadow: 0 2px 7px currentColor; }
-  .wl3d-hint { left:50%; bottom:18px; transform:translateX(-50%); font-size:12px; color:#8a8398;
-    letter-spacing:.01em; background:rgba(255,253,253,.82); padding:8px 14px; border-radius:999px;
-    border:1px solid #ece6f1; backdrop-filter: blur(10px);
-    box-shadow: 0 8px 20px rgba(68,54,100,.06); white-space:nowrap; }
+
+  /* one floating command bar */
+  .wl3d-bar { position:absolute; top:14px; left:16px; right:16px; z-index:7;
+    display:flex; align-items:center; justify-content:space-between; gap:12px; pointer-events:none; }
+  .wl3d-brand { display:flex; align-items:center; gap:10px; padding:9px 14px; border-radius:14px;
+    background:rgba(255,253,253,.9); border:1px solid #ece6f1; backdrop-filter: blur(14px);
+    box-shadow: 0 12px 34px rgba(68,54,100,.10); pointer-events:auto; min-width:0; }
+  .wl3d-live { width:9px; height:9px; border-radius:50%; background:#5cc4b0; flex:none;
+    box-shadow: 0 0 0 4px rgba(92,196,176,.18); }
+  .wl3d-brand b { font:600 13.5px/1 Inter,system-ui,sans-serif; color:#302d3a; letter-spacing:-.01em; }
+  .wl3d-counts { font-size:11.5px; color:#898493; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .wl3d-actions { display:flex; align-items:center; gap:4px; padding:6px; border-radius:14px;
+    background:rgba(255,253,253,.9); border:1px solid #ece6f1; backdrop-filter: blur(14px);
+    box-shadow: 0 12px 34px rgba(68,54,100,.10); pointer-events:auto; }
+  .wl3d-btn { appearance:none; width:34px; height:34px; display:grid; place-items:center;
+    border:0; border-radius:9px; background:transparent; color:#6a6478; cursor:pointer;
+    transition: background .16s ease, color .16s ease; }
+  .wl3d-btn svg { width:16px; height:16px; }
+  .wl3d-btn:hover { background:#f2edfa; color:#302d3a; }
+  .wl3d-btn.active { color:#fff; background:linear-gradient(120deg,#7668dc,#5d69ee);
+    box-shadow: 0 6px 16px rgba(102,86,201,.30); }
+  .wl3d-btn.wide { width:auto; padding:0 12px; font:600 12px/1 Inter,system-ui,sans-serif; gap:6px; grid-auto-flow:column; }
+  .wl3d-divider { width:1px; height:20px; background:#ece6f1; margin:0 3px; }
+
+  /* collapsible layers dock */
+  .wl3d-dock { position:absolute; z-index:7; top:78px; left:16px; width:214px; border-radius:16px;
+    background:rgba(255,253,253,.9); border:1px solid #ece6f1; backdrop-filter: blur(16px);
+    box-shadow: 0 14px 38px rgba(68,54,100,.12); overflow:hidden; pointer-events:auto; }
+  .wl3d-dock-head { display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:11px 12px 9px; }
+  .wl3d-dock-head span { font:800 9.5px/1 Inter,system-ui,sans-serif; letter-spacing:.16em;
+    text-transform:uppercase; color:#8274c5; }
+  .wl3d-dock-head button { appearance:none; border:0; background:none; color:#a49db1; cursor:pointer;
+    width:22px; height:22px; border-radius:6px; display:grid; place-items:center; }
+  .wl3d-dock-head button:hover { background:#f2edfa; color:#302d3a; }
+  .wl3d-dock-head button svg { width:13px; height:13px; transition: transform .2s ease; }
+  .wl3d-dock.collapsed .wl3d-dock-head button svg { transform: rotate(-90deg); }
+  .wl3d-dock.collapsed .wl3d-dock-body,
+  .wl3d-dock.collapsed .wl3d-dock-foot { display:none; }
+  .wl3d-dock-body { padding:2px 8px 8px; display:flex; flex-direction:column; gap:1px; }
+  .wl3d-layer { display:flex; align-items:center; gap:9px; border:0; background:none; padding:7px 8px;
+    border-radius:9px; cursor:pointer; color:#4a4458; text-align:left; transition: background .14s ease, opacity .14s ease; }
+  .wl3d-layer:hover { background:#f5f1fc; }
+  .wl3d-layer.off { opacity:.38; }
+  .wl3d-layer i { width:9px; height:9px; border-radius:50%; flex:none; box-shadow: 0 0 0 2px #fff; }
+  .wl3d-layer span { flex:1; font:600 12px/1 Inter,system-ui,sans-serif; }
+  .wl3d-layer b { font:600 11px/1 Inter,system-ui,sans-serif; color:#9a93a8; }
+  .wl3d-dock-foot { padding:8px 12px 10px; border-top:1px solid #f0eaf7;
+    font-size:10.5px; line-height:1.45; color:#a49db1; }
+
+  /* labels */
   .wl3d-label { position:absolute; left:0; top:0; z-index:3; pointer-events:none;
     padding:4px 9px; border-radius:8px; background:rgba(255,253,253,.94);
     border:1px solid #e7e0f0; color:#4a4458;
@@ -243,42 +271,87 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
   .wl3d-label.meta { color:#4a3f86; border-color:#cdbdf2; background:rgba(240,235,255,.96);
     box-shadow: 0 5px 16px rgba(102,86,201,.18); }
   .wl3d-label.dim { opacity:.16; }
-  .wl3d-inspector { left:16px; top:128px; width:340px; max-height:calc(100% - 250px); overflow:auto;
-    padding:18px; border-radius:18px; background:rgba(255,253,253,.96);
-    border:1px solid #ece6f1; backdrop-filter: blur(18px);
-    box-shadow: 0 22px 60px rgba(68,54,100,.16); }
-  .wl3d-inspector[hidden] { display:none; }
-  .wl3d-inspector h3 { margin:3px 0 5px; font:500 20px/1.2 Georgia, "Times New Roman", serif; color:#302d3a; letter-spacing:-.01em; }
-  .wl3d-inspector code { display:inline-block; font-size:11.5px; color:#5a4bb0; background:#eee8ff;
-    border:1px solid #dcd0f7; padding:3px 7px; border-radius:6px; word-break:break-all; }
-  .wl3d-eyebrow { font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:#8274c5; }
-  .wl3d-close { position:absolute; top:12px; right:12px; appearance:none; border:1px solid #e7e0f0;
-    background:#f6f2fb; color:#8a8398; width:28px; height:28px; border-radius:9px;
-    cursor:pointer; font-size:17px; line-height:1; }
-  .wl3d-close:hover { color:#302d3a; background:#ece6f1; }
-  .wl3d-props { display:grid; grid-template-columns:1fr; gap:7px; margin:14px 0 4px; }
-  .wl3d-prop { display:grid; grid-template-columns:104px 1fr; gap:10px; font-size:12.5px; line-height:1.4; }
-  .wl3d-prop dt { color:#9a93a8; }
-  .wl3d-prop dd { margin:0; color:#453f52; word-break:break-word; }
-  .wl3d-section-title { margin:16px 0 8px; font-size:10px; font-weight:800; letter-spacing:.16em;
+
+  /* native hover tooltip */
+  .scene-tooltip { pointer-events:none; }
+  .float-tooltip-kap {
+    background: rgba(255,253,253,.98) !important;
+    color: #302d3a !important;
+    border: 1px solid #e7e0f0 !important;
+    border-radius: 12px !important;
+    padding: 8px 10px !important;
+    max-width: 330px !important;
+    box-shadow: 0 16px 40px rgba(68,54,100,.18) !important;
+  }
+  .float-tooltip-kap > div { background: transparent !important; color: #302d3a !important; }
+  .scene-tooltip > div { background: transparent !important; color: #302d3a !important; }
+
+  /* contextual node popover */
+  .wl3d-pop { position:absolute; z-index:9; width:334px; max-height:min(66vh,540px); overflow:hidden;
+    display:flex; flex-direction:column; background:rgba(255,253,253,.98);
+    border:1px solid #e7e0f0; border-radius:18px; backdrop-filter: blur(18px);
+    box-shadow: 0 26px 70px rgba(68,54,100,.24); }
+  .wl3d-pop[hidden] { display:none; }
+  .wl3d-pop-head { display:flex; align-items:flex-start; gap:10px; padding:15px 46px 10px 16px; }
+  .wl3d-pop-dot { width:12px; height:12px; border-radius:50%; margin-top:5px; flex:none;
+    box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+  .wl3d-pop-kicker { font:800 9.5px/1 Inter,system-ui,sans-serif; letter-spacing:.16em;
     text-transform:uppercase; color:#8274c5; }
-  .wl3d-rels { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
-  .wl3d-rels button { appearance:none; width:100%; text-align:left; cursor:pointer;
-    border:1px solid #ece6f1; background:#faf8fe;
-    color:#5f596e; border-radius:9px; padding:8px 10px; font:500 12px/1.4 Inter, ui-sans-serif, system-ui, sans-serif; }
-  .wl3d-rels button:hover { border-color:#cfc0f2; background:#f1ecfd; color:#453f52; }
-  .wl3d-rels .dir { color:#a49db1; margin-right:5px; }
-  .wl3d-rels .type { color:#6859b5; font-weight:700; }
-  .wl3d-rels .who { color:#8a8398; }
-  .wl3d-focus { margin-top:14px; width:100%; appearance:none; cursor:pointer;
-    border:1px solid #cfc0f2; background:linear-gradient(120deg,#7668dc,#5d69ee); color:#fff;
-    border-radius:10px; padding:10px; font:700 12.5px/1 Inter, ui-sans-serif, system-ui, sans-serif;
-    box-shadow: 0 8px 20px rgba(102,86,201,.28); }
-  .wl3d-focus:hover { filter:brightness(1.05); }
+  .wl3d-pop-title { margin:4px 0 0; font:500 19px/1.2 Georgia,"Times New Roman",serif;
+    color:#302d3a; letter-spacing:-.01em; }
+  .wl3d-pop-sub { margin:3px 0 0; font-size:11.5px; line-height:1.4; color:#898493; }
+  .wl3d-pop-close { position:absolute; top:11px; right:11px; appearance:none; border:1px solid #e7e0f0;
+    background:#f6f2fb; color:#8a8398; width:28px; height:28px; border-radius:9px;
+    cursor:pointer; font-size:17px; line-height:1; display:grid; place-items:center; }
+  .wl3d-pop-close:hover { color:#302d3a; background:#ece6f1; }
+  .wl3d-pop-scroll { overflow:auto; min-height:0; }
+  .wl3d-pop-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:2px 16px 12px; }
+  .wl3d-stat { background:#faf8fe; border:1px solid #f0eaf7; border-radius:11px; padding:8px 10px; }
+  .wl3d-stat span { display:block; font-size:10px; letter-spacing:.04em; text-transform:uppercase; color:#a49db1; }
+  .wl3d-stat b { display:block; margin-top:3px; font:600 15px/1.1 Georgia,serif; color:#302d3a; }
+  .wl3d-pop-section { padding:0 16px 10px; }
+  .wl3d-pop-section h4 { margin:6px 0 7px; font:800 9.5px/1 Inter,system-ui,sans-serif;
+    letter-spacing:.16em; text-transform:uppercase; color:#8274c5; }
+  .wl3d-pop-note { margin:0 0 8px; font-size:12px; line-height:1.5; color:#5f596e; }
+  .wl3d-pop-row { display:flex; justify-content:space-between; gap:12px; padding:5px 0;
+    border-bottom:1px solid #f4f0f9; font-size:12px; color:#5f596e; }
+  .wl3d-pop-row:last-child { border-bottom:0; }
+  .wl3d-pop-row span { color:#9a93a8; }
+  .wl3d-pop-row b { font-weight:600; color:#453f52; text-align:right; word-break:break-word; }
+  .wl3d-pop-rels { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+  .wl3d-pop-rels button { appearance:none; width:100%; text-align:left; cursor:pointer;
+    border:1px solid #ece6f1; background:#faf8fe; color:#5f596e; border-radius:9px;
+    padding:7px 9px; font:500 11.5px/1.4 Inter,system-ui,sans-serif; }
+  .wl3d-pop-rels button:hover { border-color:#cfc0f2; background:#f1ecfd; color:#453f52; }
+  .wl3d-pop-rels .dir { color:#a49db1; margin-right:5px; }
+  .wl3d-pop-rels .type { color:#6859b5; font-weight:700; }
+  .wl3d-pop-rels .who { color:#8a8398; }
+  .wl3d-pop-actions { display:flex; gap:8px; padding:11px 16px 14px; border-top:1px solid #f0eaf7;
+    background:rgba(255,253,253,.98); }
+  .wl3d-pop-actions button { appearance:none; cursor:pointer; flex:1; border-radius:10px;
+    padding:9px 10px; font:700 12px/1 Inter,system-ui,sans-serif; border:1px solid #e7e0f0;
+    background:#f6f2fb; color:#5f596e; }
+  .wl3d-pop-actions button:hover { background:#ece6f1; color:#302d3a; }
+  .wl3d-pop-actions .primary { border-color:#cfc0f2; color:#fff;
+    background:linear-gradient(120deg,#7668dc,#5d69ee); box-shadow: 0 8px 20px rgba(102,86,201,.26); }
+
+  .wl3d-hint { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:8;
+    padding:8px 14px; border-radius:999px; background:rgba(48,45,58,.86); color:#fff;
+    font:600 11.5px/1 Inter,system-ui,sans-serif; box-shadow:0 10px 26px rgba(39,32,58,.22);
+    pointer-events:none; transition:opacity .6s ease; white-space:nowrap; }
+  .wl3d-hint.fade { opacity:0; }
+
   @media (max-width: 820px) {
-    .wl3d-filters { max-width:calc(100% - 32px); }
-    .wl3d-inspector { left:16px; right:16px; width:auto; top:auto; bottom:78px; max-height:46%; }
-    .wl3d-legend, .wl3d-stats { display:none; }
+    .wl3d-bar { top:10px; left:10px; right:10px; }
+    .wl3d-brand { display:none; }
+    .wl3d-actions { width:100%; justify-content:space-between; padding:5px; }
+    .wl3d-actions [data-action="fit"],
+    .wl3d-actions [data-action="top"] { display:none; }
+    .wl3d-divider { display:none; }
+    .wl3d-btn { width:34px; height:34px; }
+    .wl3d-btn.wide { padding:0 10px; }
+    .wl3d-dock { top:62px; left:10px; width:190px; }
+    .wl3d-pop { width:min(92vw, 340px); }
     .wl3d-hint { display:none; }
   }
   `;
@@ -329,6 +402,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     const x = hasDay ? (node.dayIndex - context.center) * 20 : 0;
     const phase = node.phase || props.phase;
     const z = phaseZ(phase);
+    const sway = hasDay ? Math.sin(node.dayIndex / 9) * 38 : 0;
 
     if (META_LABELS.has(label)) {
       const baseY = 540;
@@ -350,20 +424,20 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       if (label === "Hypothesis") return { x: 390, y: baseY, z: baseZ };
     }
 
-    if (label === "Day") return { x, y: 0, z };
+    if (label === "Day") return { x, y: 0, z: z + sway };
     if (label === "SleepSession") {
-      return { x, y: clamp((Number(props.onsetMin) - 80) * 2.0, -260, 260), z: z + 50 };
+      return { x, y: clamp((Number(props.onsetMin) - 80) * 2.0, -260, 260), z: z + 50 + sway };
     }
     if (label === "MoodEntry") {
-      return { x, y: (Number(props.energy) - 5) * 46, z: z + 50 };
+      return { x, y: (Number(props.energy) - 5) * 46, z: z + 50 + sway };
     }
     if (label === "HabitEvent") {
-      return { x, y: props.type === "afternoon_caffeine" ? 230 : 180, z: z + 70 };
+      return { x, y: props.type === "afternoon_caffeine" ? 230 : 180, z: z + 70 + sway };
     }
-    if (label === "CheckIn") return { x, y: -150, z: z + 70 };
-    if (label === "Confounder") return { x, y: 290, z: z + 95 };
-    if (label === "CoverageWindow") return { x, y: -230, z: z + 35 };
-    if (label === "ActivitySession") return { x, y: 180, z: z + 60 };
+    if (label === "CheckIn") return { x, y: -150, z: z + 70 + sway };
+    if (label === "Confounder") return { x, y: 290, z: z + 95 + sway };
+    if (label === "CoverageWindow") return { x, y: -230, z: z + 35 + sway };
+    if (label === "ActivitySession") return { x, y: 180, z: z + 60 + sway };
     return { x, y: 0, z };
   }
 
@@ -374,11 +448,18 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     if (label === "Experiment") return props.name || "Experiment";
     if (label === "ExperimentPhase") return props.type || "phase";
     if (label === "ExperimentResult") return `result · ${props.status || "stored"}`;
-    if (label === "EvidenceWindow") return `window · n=${props.sampleSize ?? "—"}`;
-    if (label === "Insight") return `insight · ${props.type || "claim"}`;
+    if (label === "EvidenceWindow") return `${props.kind || "window"}${props.phase ? ` · ${props.phase}` : ""}`;
+    if (label === "Insight") return `insight · ${props.claimType || "claim"}`;
     if (label === "Hypothesis") return `hypothesis · ${props.status || "backlog"}`;
     if (label === "Confounder") return props.name || "confounder";
     if (label === "Day") return props.date ? props.date.slice(5) : "day";
+    if (label === "SleepSession") return props.onsetTime ? `sleep · ${props.onsetTime}` : "sleep";
+    if (label === "MoodEntry") return props.energy != null ? `energy ${props.energy}` : "mood";
+    if (label === "HabitEvent") return props.label || props.type || "habit";
+    if (label === "ActivitySession") return props.type ? `${props.type} session` : "activity";
+    if (label === "CheckIn") return props.status || "check-in";
+    if (label === "CoverageWindow") return `${props.metric || "metric"} · ${String(props.state || "").replaceAll("_", " ")}`;
+    if (label === "AnalysisPlan") return "analysis plan";
     return label;
   }
 
@@ -472,69 +553,76 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     canvasHost.className = "wl3d-canvas";
     root.appendChild(canvasHost);
 
-    const toolbar = document.createElement("div");
-    toolbar.className = "wl3d-toolbar";
-    toolbar.innerHTML = `
-      <button type="button" data-action="reset" title="Fit the whole graph">Reset view</button>
-      <button type="button" data-action="top" title="Look from above">Top</button>
-      <button type="button" data-action="zoom-in" title="Zoom in">+</button>
-      <button type="button" data-action="zoom-out" title="Zoom out">−</button>
-      <button type="button" data-action="labels" class="active" title="Toggle labels">Labels</button>
-    `;
-    root.appendChild(toolbar);
+    const bar = document.createElement("div");
+    bar.className = "wl3d-bar";
+    const relateVersion = options?.relate ? `Relate ${esc(options.relate)}` : "Relate";
+    bar.innerHTML = `
+      <div class="wl3d-brand">
+        <span class="wl3d-live"></span>
+        <b>Wellness graph</b>
+        <span class="wl3d-counts">${nodes.length} nodes · ${links.length} links · ${relateVersion}</span>
+      </div>
+      <div class="wl3d-actions">
+        <button type="button" class="wl3d-btn" data-action="help" title="How to explore">${ICON.help}</button>
+        <button type="button" class="wl3d-btn" data-action="layers" title="Show layers">${ICON.layers}</button>
+        <span class="wl3d-divider"></span>
+        <button type="button" class="wl3d-btn" data-action="fit" title="Fit the whole graph">${ICON.fit}</button>
+        <button type="button" class="wl3d-btn" data-action="top" title="Look from above">${ICON.top}</button>
+        <button type="button" class="wl3d-btn active" data-action="labels" title="Toggle labels">${ICON.labels}</button>
+        <span class="wl3d-divider"></span>
+        <button type="button" class="wl3d-btn" data-action="zoom-in" title="Zoom in">${ICON.plus}</button>
+        <button type="button" class="wl3d-btn" data-action="zoom-out" title="Zoom out">${ICON.minus}</button>
+        <span class="wl3d-divider"></span>
+        <button type="button" class="wl3d-btn wide" data-action="relate" title="Open the Relate console">Relate ${ICON.arrow}</button>
+      </div>`;
+    root.appendChild(bar);
+    if (typeof options?.onAction !== "function") {
+      ["help", "relate"].forEach((action) => {
+        const button = bar.querySelector(`[data-action="${action}"]`);
+        if (button) button.style.display = "none";
+      });
+    }
 
-    const filters = document.createElement("div");
-    filters.className = "wl3d-filters";
-    filters.innerHTML = GROUPS.map(
-      (group) =>
-        `<button type="button" class="wl3d-chip on" data-group="${group.id}">${group.label}</button>`
-    ).join("");
-    root.appendChild(filters);
-
-    const stats = document.createElement("div");
-    stats.className = "wl3d-stats";
-    const sourceLabel = options?.source
-      ? ` · <span class="wl3d-source">${esc(options.source)}</span>`
-      : "";
-    stats.innerHTML = `<b>${nodes.length}</b> nodes · <b>${links.length}</b> links <em>${state.layout}</em>${sourceLabel}`;
-    root.appendChild(stats);
-
-    const legend = document.createElement("div");
-    legend.className = "wl3d-legend";
-    legend.innerHTML = [
-      ["Day", COLORS.Day],
-      ["Sleep", COLORS.SleepSession],
-      ["Habit", COLORS.HabitEvent],
-      ["Energy", COLORS.MoodEntry],
-      ["Check-in", COLORS.CheckIn],
-      ["Confounder", COLORS.Confounder],
-      ["Experiment", COLORS.Experiment],
-      ["Result", COLORS.ExperimentResult],
-      ["Evidence", COLORS.EvidenceWindow],
-      ["Insight", COLORS.Insight],
-    ]
-      .map(
-        ([name, color]) =>
-          `<span><i style="color:${color};background:${color}"></i>${name}</span>`
-      )
-      .join("");
-    root.appendChild(legend);
-
-    const hint = document.createElement("div");
-    hint.className = "wl3d-hint";
-    hint.textContent = "Drag to orbit · scroll to zoom · click a node to inspect";
-    root.appendChild(hint);
+    const groupCounts = {};
+    nodes.forEach((node) => {
+      const id = groupFor(node.label);
+      groupCounts[id] = (groupCounts[id] || 0) + 1;
+    });
+    const dock = document.createElement("div");
+    dock.className = "wl3d-dock";
+    dock.innerHTML = `
+      <div class="wl3d-dock-head">
+        <span>Layers</span>
+        <button type="button" data-dock-toggle title="Collapse layers">${ICON.chevron}</button>
+      </div>
+      <div class="wl3d-dock-body">
+        ${GROUPS.map(
+          (group) =>
+            `<button type="button" class="wl3d-layer on" data-group="${group.id}"><i style="background:${
+              GROUP_COLOR[group.id] || "#b6aecc"
+            }"></i><span>${group.label}</span><b>${groupCounts[group.id] || 0}</b></button>`
+        ).join("")}
+      </div>
+      <div class="wl3d-dock-foot">Drag to orbit · scroll to zoom · click a node for detail</div>`;
+    root.appendChild(dock);
 
     const labelLayer = document.createElement("div");
     labelLayer.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:3;";
     root.appendChild(labelLayer);
 
-    const inspector = document.createElement("aside");
-    inspector.className = "wl3d-inspector";
-    inspector.hidden = true;
-    root.appendChild(inspector);
+    const popover = document.createElement("aside");
+    popover.className = "wl3d-pop";
+    popover.hidden = true;
+    root.appendChild(popover);
 
     container.appendChild(root);
+
+    const hint = document.createElement("div");
+    hint.className = "wl3d-hint";
+    hint.textContent = "Click any node for details · drag to orbit · scroll to zoom";
+    root.appendChild(hint);
+    setTimeout(() => hint.classList.add("fade"), 7000);
+    setTimeout(() => hint.remove(), 7800);
 
     let graph = null;
     let labelEntries = [];
@@ -545,7 +633,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       if (!selected) return base;
       if (node.__id === selected) return "#5c67ef";
       if (neighborsOf(selected).has(node.__id)) return base;
-      return "#ddd7e8";
+      return "#cfc8dd";
     }
 
     function linkColor(link) {
@@ -672,11 +760,19 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
         y: 260,
         z: Math.max(900, context.span * 17),
       });
-      setTimeout(() => graph && graph.zoomToFit(700, 90), 80);
 
       applyVisibility();
       buildLabels(decorated);
-      updateLayoutButtons();
+
+      const fitNow = (duration) => {
+        if (!graph) return;
+        const w = root.clientWidth || window.innerWidth;
+        const h = root.clientHeight || window.innerHeight;
+        if (w && h) graph.width(w).height(h);
+        graph.zoomToFit(duration, 90);
+      };
+      requestAnimationFrame(() => fitNow(600));
+      setTimeout(() => fitNow(400), 700);
     }
 
     function buildLabels(decorated) {
@@ -746,60 +842,203 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       graph.linkWidth(linkWidth);
       if (state.selectedId) {
         const node = byId.get(state.selectedId);
-        renderInspector(node);
-        inspector.hidden = false;
+        renderPopover(node);
+        popover.hidden = false;
+        placePopover(node);
+        requestAnimationFrame(() => {
+          if (state.selectedId === node.__id) placePopover(node);
+        });
       } else {
-        inspector.hidden = true;
+        popover.hidden = true;
       }
       updateLabels();
     }
 
-    function renderInspector(node) {
-      const props = node.props || {};
-      const edges = (adjacency.get(node.__id) || []).slice(0, 28);
-      const keys = Object.keys(props).sort((a, b) => {
-        const order = ["id", "name", "label", "date", "type", "status", "summary"];
-        const ai = order.indexOf(a);
-        const bi = order.indexOf(b);
-        if (ai !== -1 || bi !== -1) return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
-        return a.localeCompare(b);
+    const fmt = (value, digits = 0) =>
+      value == null || Number.isNaN(Number(value))
+        ? null
+        : Number(value).toFixed(digits).replace(/\.0+$/, "");
+
+    function popoverStats(node) {
+      const p = node.props || {};
+      const rows = [];
+      const add = (label, value) => {
+        if (value != null && value !== "") rows.push([label, String(value)]);
+      };
+      switch (node.label) {
+        case "Experiment":
+          add("Status", p.status);
+          add("Window", p.startDate && p.endDate ? `${p.startDate} → ${p.endDate}` : null);
+          add("Primary outcome", p.primaryOutcome);
+          add("Secondary", p.secondaryOutcome);
+          break;
+        case "ExperimentResult":
+          add("Onset change", p.deltaOnsetMin != null ? `${p.deltaOnsetMin > 0 ? "+" : ""}${fmt(p.deltaOnsetMin)} min` : null);
+          add("95% CI", p.ciLow != null ? `${fmt(p.ciLow)} … ${fmt(p.ciHigh)} min` : null);
+          add("Energy change", p.deltaEnergy != null ? `${p.deltaEnergy > 0 ? "+" : ""}${fmt(p.deltaEnergy, 1)}` : null);
+          add("Adherence", p.adherenceRate != null ? `${Math.round(p.adherenceRate * 100)}%` : null);
+          break;
+        case "Insight":
+          add("Claim", p.claimType);
+          add("Status", p.status);
+          break;
+        case "EvidenceWindow":
+          add("Kind", p.kind);
+          add("Phase", p.phase);
+          add("Sample", p.sampleSize != null ? `n=${p.sampleSize}` : null);
+          add("Missing", p.missing != null ? p.missing : p.missingDays);
+          add("Window", p.startDate && p.endDate ? `${p.startDate} → ${p.endDate}` : null);
+          break;
+        case "Day":
+          add("Date", p.date);
+          add("Weekday", p.weekday);
+          add("Phase", p.phase || "—");
+          break;
+        case "SleepSession":
+          add("Onset", p.onsetTime);
+          add("Duration", p.durationMin != null ? `${Math.floor(p.durationMin / 60)}h ${p.durationMin % 60}m` : null);
+          add("Quality", p.quality != null ? `${p.quality}/5` : null);
+          break;
+        case "MoodEntry":
+          add("Energy", p.energy != null ? `${fmt(p.energy, 1)}/10` : null);
+          add("Mood", p.mood != null ? `${fmt(p.mood, 1)}/10` : null);
+          add("Stress", p.stress != null ? `${fmt(p.stress, 1)}/10` : null);
+          break;
+        case "HabitEvent":
+          add("Habit", p.label || p.type);
+          add("Time", p.time);
+          add("Value", p.value);
+          break;
+        case "CheckIn":
+          add("Status", p.status);
+          add("Adherence", p.adherence == null ? null : p.adherence ? "yes" : "no");
+          break;
+        case "Hypothesis":
+          add("Status", p.status);
+          break;
+        case "Confounder":
+          add("Name", p.name);
+          break;
+        case "CoverageWindow":
+          add("Metric", p.metric);
+          add("State", p.state);
+          break;
+        case "Person":
+          add("Name", p.displayName);
+          add("Timezone", p.timezone);
+          break;
+        default:
+          break;
+      }
+      return rows;
+    }
+
+    function popoverNote(node) {
+      const p = node.props || {};
+      if (node.label === "Insight" && p.summary) return p.summary;
+      if (node.label === "ExperimentResult" && p.summary) return p.summary;
+      if (node.label === "Hypothesis" && p.statement) return p.statement;
+      if (node.label === "Experiment" && p.behaviour) return `Behaviour: ${p.behaviour}`;
+      if (node.label === "HabitEvent" && p.notes) return p.notes;
+      if (node.label === "CheckIn" && p.notes) return p.notes;
+      if (node.label === "Confounder") return "A real-life event that can move sleep or energy. It is kept in the graph to explain outliers.";
+      if (node.label === "CoverageWindow") return `A gap in the ${p.metric || ""} log, recorded as missing rather than scored as zero.`;
+      if (node.label === "Person") return "The one person whose synthetic history fills this store.";
+      return null;
+    }
+
+    function relationshipGroups(node) {
+      const map = new Map();
+      (adjacency.get(node.__id) || []).forEach((edge) => {
+        const key = `${edge.direction}:${edge.type}`;
+        if (!map.has(key)) map.set(key, { direction: edge.direction, type: edge.type, items: [] });
+        map.get(key).items.push(edge.other);
       });
+      return Array.from(map.values()).sort((a, b) => b.items.length - a.items.length);
+    }
 
-      inspector.innerHTML = `
-        <button type="button" class="wl3d-close" aria-label="Close inspector">×</button>
-        <div class="wl3d-eyebrow">${esc(node.label)}</div>
-        <h3>${esc(nodeText(node))}</h3>
-        <code>${esc(props.id || node.__id)}</code>
-        <dl class="wl3d-props">
-          ${keys
-            .map(
-              (key) =>
-                `<div class="wl3d-prop"><dt>${esc(key)}</dt><dd>${esc(
-                  typeof props[key] === "object" ? JSON.stringify(props[key]) : props[key]
-                )}</dd></div>`
-            )
-            .join("")}
-        </dl>
-        <div class="wl3d-section-title">Relationships · ${edges.length}</div>
-        <ul class="wl3d-rels">
-          ${edges
-            .map((edge) => {
-              const other = byId.get(edge.other);
-              if (!other) return "";
-              return `<li><button type="button" data-focus="${esc(edge.other)}">
-                <span class="dir">${edge.direction === "out" ? "→" : "←"}</span>
-                <span class="type">${esc(edge.type)}</span>
-                <span class="who">${esc(other.label)} · ${esc(nodeText(other))}</span>
-              </button></li>`;
-            })
-            .join("")}
-        </ul>
-        <button type="button" class="wl3d-focus">Center in graph</button>
-      `;
+    function primaryAction(node) {
+      const p = node.props || {};
+      if (node.label === "Experiment") {
+        return { label: "Open experiment", kind: "experiment", id: p.id || node.__id };
+      }
+      if (node.label === "ExperimentResult") {
+        const exp = (adjacency.get(node.__id) || [])
+          .map((edge) => byId.get(edge.other))
+          .find((other) => other && other.label === "Experiment");
+        if (exp) return { label: "Open experiment", kind: "experiment", id: exp.props.id || exp.__id };
+      }
+      if (["Insight", "EvidenceWindow", "Day"].includes(node.label)) {
+        return { label: "Open evidence", kind: "evidence", id: p.id || node.__id };
+      }
+      if (node.label === "Hypothesis") {
+        return { label: "Design experiment", kind: "experiment", id: null };
+      }
+      return null;
+    }
 
-      inspector.querySelector(".wl3d-close").addEventListener("click", () => selectNode(null));
-      inspector.querySelector(".wl3d-focus").addEventListener("click", () => focusNode(node));
-      inspector.querySelectorAll("[data-focus]").forEach((button) => {
+    function renderPopover(node) {
+      const p = node.props || {};
+      const color = COLORS[node.label] || "#b6aecc";
+      const stats = popoverStats(node).slice(0, 6);
+      const note = popoverNote(node);
+      const groups = relationshipGroups(node).slice(0, 7);
+      const action = primaryAction(node);
+
+      popover.innerHTML = `
+        <div class="wl3d-pop-head">
+          <span class="wl3d-pop-dot" style="background:${color}"></span>
+          <div>
+            <div class="wl3d-pop-kicker">${esc(node.label)}</div>
+            <h3 class="wl3d-pop-title">${esc(nodeText(node))}</h3>
+            <p class="wl3d-pop-sub">${esc(p.id || node.__id)}</p>
+          </div>
+        </div>
+        <button type="button" class="wl3d-pop-close" aria-label="Close">×</button>
+        <div class="wl3d-pop-scroll">
+          ${
+            stats.length
+              ? `<div class="wl3d-pop-stats">${stats
+                  .map(([key, value]) => `<div class="wl3d-stat"><span>${esc(key)}</span><b>${esc(value)}</b></div>`)
+                  .join("")}</div>`
+              : ""
+          }
+          ${note ? `<div class="wl3d-pop-section"><h4>Context</h4><p class="wl3d-pop-note">${esc(note)}</p></div>` : ""}
+          ${
+            groups.length
+              ? `<div class="wl3d-pop-section"><h4>Relationships</h4><ul class="wl3d-pop-rels">${groups
+                  .map((group) => {
+                    const first = byId.get(group.items[0]);
+                    if (!first) return "";
+                    const who =
+                      group.items.length === 1
+                        ? `${first.label} · ${nodeText(first)}`
+                        : `${group.items.length} × ${first.label}`;
+                    return `<li><button type="button" data-focus="${esc(group.items[0])}">
+                      <span class="dir">${group.direction === "out" ? "→" : "←"}</span>
+                      <span class="type">${esc(group.type)}</span>
+                      <span class="who">${esc(who)}</span>
+                    </button></li>`;
+                  })
+                  .join("")}</ul></div>`
+              : ""
+          }
+        </div>
+        <div class="wl3d-pop-actions">
+          ${action && typeof options?.onAction === "function" ? `<button type="button" class="primary" data-act="primary">${esc(action.label)}</button>` : ""}
+          <button type="button" data-act="center">Center</button>
+        </div>`;
+
+      popover.querySelector(".wl3d-pop-close").addEventListener("click", () => selectNode(null));
+      popover.querySelector('[data-act="center"]').addEventListener("click", () => focusNode(node));
+      const primary = popover.querySelector('[data-act="primary"]');
+      if (primary && action) {
+        primary.addEventListener("click", () => {
+          if (typeof options?.onAction === "function") options.onAction(action.kind, action.id);
+          selectNode(null);
+        });
+      }
+      popover.querySelectorAll("[data-focus]").forEach((button) => {
         button.addEventListener("click", () => {
           const target = byId.get(button.dataset.focus);
           if (target) {
@@ -808,6 +1047,24 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
           }
         });
       });
+    }
+
+    let popSize = { w: 334, h: 340 };
+    function placePopover(node) {
+      if (!graph || popover.hidden || !node) return;
+      const point = graph.graph2ScreenCoords(node.x, node.y, node.z);
+      if (!point) return;
+      popSize = { w: popover.offsetWidth || popSize.w, h: popover.offsetHeight || popSize.h };
+      const rect = root.getBoundingClientRect();
+      const w = popSize.w;
+      const h = popSize.h;
+      let left = point.x + 28;
+      if (left + w > rect.width - 12) left = point.x - w - 28;
+      left = clamp(left, 12, Math.max(12, rect.width - w - 12));
+      let top = point.y - h * 0.35;
+      top = clamp(top, 78, Math.max(78, rect.height - h - 14));
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
     }
 
     function focusNode(node) {
@@ -824,15 +1081,12 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       );
     }
 
-    function updateLayoutButtons() {
-      stats.querySelector("em").textContent = state.layout;
-    }
-
-    toolbar.querySelector('[data-action="reset"]').addEventListener("click", () => {
+    bar.querySelector('[data-action="fit"]').addEventListener("click", () => {
       if (graph) graph.zoomToFit(800, 80);
+      if (state.selectedId) selectNode(null);
     });
 
-    toolbar.querySelector('[data-action="top"]').addEventListener("click", () => {
+    bar.querySelector('[data-action="top"]').addEventListener("click", () => {
       if (!graph) return;
       graph.cameraPosition({ x: 0, y: 1700, z: 0 }, { x: 0, y: 0, z: 0 }, 900);
     });
@@ -851,16 +1105,32 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       );
     }
 
-    toolbar.querySelector('[data-action="zoom-in"]').addEventListener("click", () => zoomBy(0.78));
-    toolbar.querySelector('[data-action="zoom-out"]').addEventListener("click", () => zoomBy(1.28));
+    bar.querySelector('[data-action="zoom-in"]').addEventListener("click", () => zoomBy(0.78));
+    bar.querySelector('[data-action="zoom-out"]').addEventListener("click", () => zoomBy(1.28));
 
-    toolbar.querySelector('[data-action="labels"]').addEventListener("click", (event) => {
+    bar.querySelector('[data-action="labels"]').addEventListener("click", (event) => {
       state.showLabels = !state.showLabels;
       event.currentTarget.classList.toggle("active", state.showLabels);
       updateLabels();
     });
 
-    filters.querySelectorAll("[data-group]").forEach((button) => {
+    bar.querySelector('[data-action="relate"]').addEventListener("click", () => {
+      if (typeof options?.onAction === "function") options.onAction("relate", null);
+    });
+
+    bar.querySelector('[data-action="help"]').addEventListener("click", () => {
+      if (typeof options?.onAction === "function") options.onAction("help", null);
+    });
+
+    bar.querySelector('[data-action="layers"]').addEventListener("click", () => {
+      dock.classList.toggle("collapsed");
+    });
+
+    dock.querySelector("[data-dock-toggle]").addEventListener("click", () => {
+      dock.classList.toggle("collapsed");
+    });
+
+    dock.querySelectorAll("[data-group]").forEach((button) => {
       button.addEventListener("click", () => {
         const id = button.dataset.group;
         if (state.groups.has(id)) state.groups.delete(id);
@@ -873,6 +1143,15 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
         });
       });
     });
+
+    if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 820px)").matches) {
+      dock.classList.add("collapsed");
+    }
+
+    const onKey = (event) => {
+      if (event.key === "Escape" && state.selectedId) selectNode(null);
+    };
+    document.addEventListener("keydown", onKey);
 
     buildGraph();
 
@@ -893,7 +1172,13 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
 
     let frame = 0;
     function tick() {
-      if (frame++ % 2 === 0) updateLabels();
+      if (frame++ % 2 === 0) {
+        updateLabels();
+        if (state.selectedId) {
+          const node = byId.get(state.selectedId);
+          if (node) placePopover(node);
+        }
+      }
       if (container.isConnected) requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
@@ -901,6 +1186,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     container.__wl3dCleanup = () => {
       clearTimeout(resizeTimer);
       resizeObserver.disconnect();
+      document.removeEventListener("keydown", onKey);
       if (graph) {
         if (typeof graph.pauseAnimation === "function") graph.pauseAnimation();
         if (typeof graph._destructor === "function") graph._destructor();
@@ -931,7 +1217,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
 })();
 </script>
 <script>
-  WellLoop3D.render(document.getElementById("graph"), window.__WELLLOOP_GRAPH__, {
+  window.__WELLLOOP_VIEW__ = WellLoop3D.render(document.getElementById("graph"), window.__WELLLOOP_GRAPH__, {
     layout: "timeline",
     source: "examples/demo.rl"
   });

@@ -44,7 +44,7 @@ TEMPLATE = """<!doctype html>
 <script>window.__WELLLOOP_GRAPH__ = __DATA__;</script>
 <script>__RENDER__</script>
 <script>
-  WellLoop3D.render(document.getElementById("graph"), window.__WELLLOOP_GRAPH__, {
+  window.__WELLLOOP_VIEW__ = WellLoop3D.render(document.getElementById("graph"), window.__WELLLOOP_GRAPH__, {
     layout: "timeline",
     source: "__SOURCE__"
   });

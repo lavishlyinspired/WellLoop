@@ -118,16 +118,6 @@
 
         <section id="page-graph" class="page page-graph" aria-label="Graph">
           <div id="graph-root" class="graph-root"></div>
-          <div class="graph-head">
-            <div>
-              <div class="eyebrow">Connected context</div>
-              <h2>Your wellness graph</h2>
-              <p id="graph-sub">90 days · one file · Relate</p>
-            </div>
-            <div class="graph-head-actions">
-              <button class="btn secondary small" type="button" data-go="relate">Query the graph</button>
-            </div>
-          </div>
         </section>
       </div>
 
@@ -169,5 +159,10 @@
     <script src="/vendor/3d-force-graph.min.js"></script>
     <script src="/graph3d.js"></script>
     <script src="/app.js"></script>
+
+    <div class="modal" id="modal" hidden>
+      <div class="modalbox" id="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>
 </html>
