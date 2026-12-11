@@ -10,6 +10,7 @@ Everything below uses **synthetic data** and a committed single-file store:
 ## 1 minute
 
 ```bash
+make setup
 make demo
 ```
 

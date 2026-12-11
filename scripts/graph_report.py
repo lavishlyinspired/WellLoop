@@ -15,6 +15,10 @@ def main() -> None:
     settings = get_settings()
     with Store(settings.db_path) as store:
         conn = store._conn
+        try:
+            display_path = settings.db_path.relative_to(ROOT)
+        except ValueError:
+            display_path = settings.db_path
         labels = store.execute(
             "MATCH (n) RETURN labels(n) AS labels, count(*) AS n ORDER BY n DESC"
         )
@@ -33,7 +37,7 @@ def main() -> None:
         "",
         "## Store",
         "",
-        f"- Path: `{settings.db_path}`",
+        f"- Path: `{display_path}`",
         f"- Person: `{settings.person_id}`",
         f"- Nodes: {sum(row['n'] for row in labels)}",
         f"- Relationships: {sum(row['n'] for row in rels)}",

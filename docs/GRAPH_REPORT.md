@@ -4,7 +4,7 @@ _Generated from `examples/demo.rl` by `scripts/graph_report.py`. Synthetic data.
 
 ## Store
 
-- Path: `/Users/akash/KG_Projects/WellLoop/examples/demo.rl`
+- Path: `examples/demo.rl`
 - Person: `demo-person`
 - Nodes: 449
 - Relationships: 1063
