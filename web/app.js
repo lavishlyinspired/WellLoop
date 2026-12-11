@@ -20,7 +20,9 @@
     searchIndex: [],
     searchHits: [],
     searchActive: -1,
+    nodeLookup: new Map(),
     activeQuery: null,
+    lastQueryResult: null,
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -466,6 +468,8 @@
           if (id) selectExperiment(id);
         } else if (action === "evidence") {
           showPage("evidence");
+        } else if (action === "evidence-path") {
+          highlightEvidencePath(id);
         }
       },
     });
@@ -493,11 +497,54 @@
     }, 90);
   }
 
+  function highlightEvidencePath(id) {
+    const nodes = (state.graph && state.graph.nodes) || [];
+    const links = (state.graph && state.graph.links) || [];
+    const start = nodes.find(
+      (node) => String(node.props && node.props.id) === String(id) || String(node.id) === String(id)
+    );
+    if (!start) {
+      toast("No node found for this path.");
+      return;
+    }
+    const endOf = (value) => String(value && typeof value === "object" ? value.id : value);
+    const adjacency = new Map();
+    links.forEach((link) => {
+      const source = endOf(link.source);
+      if (!adjacency.has(source)) adjacency.set(source, []);
+      adjacency.get(source).push({ type: link.type, to: endOf(link.target) });
+    });
+    const allowed = new Set(["SUPPORTED_BY", "DERIVED_FROM", "CONTAINS", "GENERATED_FROM", "HAS_RESULT"]);
+    const ids = new Set([String(start.id)]);
+    const queue = [{ id: String(start.id), depth: 0 }];
+    while (queue.length) {
+      const current = queue.shift();
+      if (current.depth >= 3) continue;
+      (adjacency.get(current.id) || []).forEach((edge) => {
+        if (!allowed.has(edge.type) || ids.has(edge.to)) return;
+        ids.add(edge.to);
+        queue.push({ id: edge.to, depth: current.depth + 1 });
+      });
+    }
+    showPage("graph");
+    ensureGraph();
+    setTimeout(() => {
+      if (!state.graphView) return;
+      state.graphView.highlight(Array.from(ids));
+      state.graphView.select(String(start.id));
+      toast(`${ids.size} nodes in the evidence path`);
+    }, 140);
+  }
+
   /* ---------------- search ---------------- */
 
   function buildSearchIndex() {
+    state.nodeLookup = new Map();
     state.searchIndex = (state.graph?.nodes || []).map((node) => {
       const props = node.props || {};
+      [node.id, props.id, props.date].forEach((key) => {
+        if (key != null && key !== "") state.nodeLookup.set(String(key), String(node.id));
+      });
       const bits = [
         node.label,
         node.id,
@@ -521,29 +568,71 @@
     });
   }
 
+  let searchTimer = null;
+  let searchSeq = 0;
+
   function onSearchInput() {
-    const query = $("#graph-search").value.trim().toLowerCase();
-    const results = $("#search-results");
+    const raw = $("#graph-search").value.trim();
+    const query = raw.toLowerCase();
     if (!query) {
       hideSearch();
       return;
     }
-    state.searchHits = state.searchIndex
+    const local = state.searchIndex
       .filter((item) => item.text.toLowerCase().includes(query))
-      .slice(0, 12);
-    state.searchActive = state.searchHits.length ? 0 : -1;
+      .slice(0, 8);
+    state.searchActive = local.length ? 0 : -1;
+    renderSearchResults(local, raw, null);
 
-    results.innerHTML = state.searchHits.length
-      ? state.searchHits
+    clearTimeout(searchTimer);
+    const seq = ++searchSeq;
+    searchTimer = setTimeout(async () => {
+      const started = performance.now();
+      try {
+        const rows = await api(`/api/search?q=${encodeURIComponent(raw)}&limit=6`);
+        if (seq !== searchSeq) return;
+        const ms = Math.round(performance.now() - started);
+        const fulltext = (rows || [])
+          .map((row) => {
+            const nodeId = state.nodeLookup.get(String(row.id));
+            if (!nodeId) return null;
+            return {
+              id: nodeId,
+              label: "HabitEvent",
+              text: [row.label, row.notes, row.type].filter(Boolean).join(" · "),
+              source: "fulltext",
+            };
+          })
+          .filter(Boolean);
+        const seen = new Set(fulltext.map((hit) => hit.id));
+        const merged = [...fulltext, ...local.filter((hit) => !seen.has(hit.id))].slice(0, 10);
+        state.searchActive = merged.length ? 0 : -1;
+        renderSearchResults(merged, raw, fulltext.length ? ms : null);
+      } catch (_) {
+        /* keep the local results */
+      }
+    }, 180);
+  }
+
+  function renderSearchResults(hits, raw, fulltextMs) {
+    const results = $("#search-results");
+    state.searchHits = hits;
+    const meta =
+      fulltextMs != null
+        ? `<div class="search-meta"><span class="search-source">Relate FULLTEXT</span> · ${fulltextMs} ms</div>`
+        : "";
+    results.innerHTML = hits.length
+      ? `${meta}${hits
           .map(
             (hit, index) => `
         <button type="button" class="search-hit${index === state.searchActive ? " active" : ""}" data-id="${esc(hit.id)}">
           <span class="tag">${esc(hit.label)}</span>
           <span class="text">${esc(hit.text)}</span>
+          ${hit.source === "fulltext" ? `<span class="search-source">full-text</span>` : ""}
         </button>`
           )
-          .join("")
-      : `<div class="search-empty">No node matches “${esc($("#graph-search").value.trim())}”.</div>`;
+          .join("")}`
+      : `${meta}<div class="search-empty">No match for “${esc(raw)}”.</div>`;
     results.hidden = false;
 
     $$(".search-hit", results).forEach((button) => {
@@ -736,7 +825,10 @@
           <h1>Good morning.</h1>
           <p class="sub">A gentle check-in with the signals that shape how you feel.</p>
         </div>
-        <button class="btn" type="button" data-open-checkin>＋ &nbsp; Check in with yourself</button>
+        <div class="head-actions">
+          <button class="btn secondary" type="button" data-go="relate">Query the graph →</button>
+          <button class="btn" type="button" data-open-checkin>＋ &nbsp; Check in with yourself</button>
+        </div>
       </div>
 
       <div class="hero">
@@ -1037,7 +1129,10 @@
           <h1>What your data is telling you.</h1>
           <p class="sub">A careful look at one pattern, with the exact days behind it.</p>
         </div>
-        <button class="btn" type="button" data-go="experiments">Turn it into an experiment →</button>
+        <div class="head-actions">
+          <button class="btn secondary" type="button" data-go="relate">Query the graph →</button>
+          <button class="btn" type="button" data-go="experiments">Turn it into an experiment →</button>
+        </div>
       </div>
 
       <div class="hero">
@@ -1526,9 +1621,12 @@
             <div>
               <div class="eyebrow">Relate console</div>
               <h3>Query the graph.</h3>
-              <p>Read-only Cypher presets against the same <code>${esc(storeLabel)}</code> file.</p>
+              <p>Read-only Cypher against the same <code>${esc(storeLabel)}</code> file. Run a preset, then click a row or highlight the result in the graph.</p>
             </div>
-            <span class="pill">read-only</span>
+            <div class="console-head-actions">
+              <span class="pill">read-only</span>
+              <button id="highlight-query" class="btn secondary small" type="button" disabled>Highlight in graph →</button>
+            </div>
           </div>
           <div class="console-body">
             <div id="relate-queries" class="query-list"></div>
@@ -1569,9 +1667,60 @@
 
     renderQueryList();
     bindGo(root);
+
+    const highlight = $("#highlight-query");
+    if (highlight) {
+      highlight.addEventListener("click", () => {
+        const ids = expandWithNeighbors(idsFromRows(state.lastQueryResult && state.lastQueryResult.rows));
+        if (!ids.length) {
+          toast("This query returns no node ids to highlight.");
+          return;
+        }
+        showPage("graph");
+        ensureGraph();
+        setTimeout(() => {
+          if (!state.graphView) return;
+          state.graphView.highlight(ids);
+          if (ids[0]) {
+            state.graphView.select(ids[0]);
+            state.graphView.focus(ids[0]);
+          }
+          toast(`${ids.length} nodes highlighted`);
+        }, 140);
+      });
+    }
+
     if (!state.activeQuery && state.queries.length) {
       runQuery(state.queries[0].id);
     }
+  }
+
+  function idsFromRows(rows) {
+    const lookup = state.nodeLookup || new Map();
+    const ids = new Set();
+    (rows || []).forEach((row) => {
+      Object.values(row).forEach((value) => {
+        (Array.isArray(value) ? value : [value]).forEach((item) => {
+          if (item == null) return;
+          const key = String(item);
+          if (lookup.has(key)) ids.add(lookup.get(key));
+        });
+      });
+    });
+    return Array.from(ids);
+  }
+
+  function expandWithNeighbors(ids) {
+    const links = (state.graph && state.graph.links) || [];
+    const seed = new Set((ids || []).map(String));
+    const expanded = new Set(seed);
+    links.forEach((link) => {
+      const source = String(link.source && typeof link.source === "object" ? link.source.id : link.source);
+      const target = String(link.target && typeof link.target === "object" ? link.target.id : link.target);
+      if (seed.has(source)) expanded.add(target);
+      if (seed.has(target)) expanded.add(source);
+    });
+    return Array.from(expanded);
   }
 
   function renderQueryList() {
@@ -1614,12 +1763,13 @@
         if (typeof raw === "object") return JSON.stringify(raw);
         return String(raw);
       };
+      const rowIds = result.rows.map((row) => idsFromRows([row]));
       table.innerHTML = `<table>
         <thead><tr>${result.columns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead>
         <tbody>${result.rows
           .map(
-            (row) =>
-              `<tr>${result.columns
+            (row, index) =>
+              `<tr data-row="${index}" class="${rowIds[index].length ? "clickable" : ""}">${result.columns
                 .map((column) => {
                   const text = value(row[column]);
                   const short = text.length > 120 ? text.slice(0, 117) + "…" : text;
@@ -1629,6 +1779,24 @@
           )
           .join("")}</tbody>
       </table>`;
+      table.querySelectorAll("tbody tr").forEach((tr) => {
+        if (!tr.classList.contains("clickable")) return;
+        tr.addEventListener("click", () => {
+          const ids = expandWithNeighbors(rowIds[Number(tr.dataset.row)]);
+          if (!ids.length) return;
+          showPage("graph");
+          ensureGraph();
+          setTimeout(() => {
+            if (!state.graphView) return;
+            state.graphView.highlight(ids);
+            state.graphView.select(ids[0]);
+            state.graphView.focus(ids[0]);
+          }, 120);
+        });
+      });
+      state.lastQueryResult = result;
+      const highlightButton = $("#highlight-query");
+      if (highlightButton) highlightButton.disabled = !idsFromRows(result.rows).length;
     } catch (error) {
       cypher.textContent = "-- query failed";
       meta.textContent = error.message;

@@ -2541,3 +2541,50 @@ body.modal-open {
 .result-adherence .eyebrow {
   margin-bottom: 8px;
 }
+
+.search-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 4px;
+  font-size: 10px;
+  color: #a49db1;
+}
+
+.search-source {
+  display: inline-block;
+  font: 700 9px/1 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6859b5;
+  background: #eee8ff;
+  border-radius: 20px;
+  padding: 3px 6px;
+}
+
+.search-hit .search-source {
+  margin-left: auto;
+  flex: none;
+}
+
+.console-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#relate-table tbody tr.clickable {
+  cursor: pointer;
+}
+
+#relate-table tbody tr.clickable:hover {
+  background: #f1ecfd;
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}

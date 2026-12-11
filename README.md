@@ -11,13 +11,15 @@ and evaluates the result with the evidence path attached.
 Not a wearable dashboard. Not a medical device. Not a chatbot floating above
 your data.
 
-> **For judges — 1 minute.** Open the live 3D graph at
+> **For judges — 1 minute.** [`JUDGES.md`](JUDGES.md) has the 1 / 5 / 15-minute
+> paths and a rubric map. Open the live 3D graph at
 > <https://lavishlyinspired.github.io/WellLoop/> (or the committed
 > [`docs/demo/wellloop-3d.html`](docs/demo/wellloop-3d.html)): one self-contained
 > file, no install, no server. Then `make setup && make demo` and open
-> <http://127.0.0.1:8000>. **5 minutes:** [`START_HERE.md`](START_HERE.md) has
-> copy-paste `relate query` commands against the committed store. A 90-second
-> walkthrough script is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md); the
+> <http://127.0.0.1:8000>, go to **Relate**, and press **Highlight in graph** on
+> a preset. **5 minutes:** [`START_HERE.md`](START_HERE.md) has copy-paste
+> `relate query` commands against the committed store. The assessment and
+> improvement plan is in [`HACKATHON_PLAN.md`](HACKATHON_PLAN.md); the
 > paste-ready Devpost write-up is in [`docs/DEVPOST.md`](docs/DEVPOST.md).
 
 ```mermaid

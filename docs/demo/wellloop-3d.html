@@ -41,6 +41,25 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     AnalysisPlan: "#a99fc9",
   };
 
+  const HIGHLIGHT = {
+    Person: "#5c67ef",
+    Day: "#8a78ed",
+    SleepSession: "#5b8def",
+    HabitEvent: "#e8884f",
+    MoodEntry: "#e05c96",
+    ActivitySession: "#2fb3c4",
+    CheckIn: "#3fae8a",
+    Confounder: "#d95f75",
+    CoverageWindow: "#8f86a8",
+    Experiment: "#5a47c4",
+    ExperimentPhase: "#7a6cc9",
+    ExperimentResult: "#7a5fe0",
+    EvidenceWindow: "#2fa58f",
+    Insight: "#d95783",
+    Hypothesis: "#c9a12f",
+    AnalysisPlan: "#8f86a8",
+  };
+
   const NODE_SIZE = {
     Person: 30,
     Experiment: 22,
@@ -327,7 +346,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
   .wl3d-pop-rels .type { color:#6859b5; font-weight:700; }
   .wl3d-pop-rels .who { color:#8a8398; }
   .wl3d-pop-actions { display:flex; gap:8px; padding:11px 16px 14px; border-top:1px solid #f0eaf7;
-    background:rgba(255,253,253,.98); }
+    background:rgba(255,253,253,.98); flex-wrap:wrap; }
   .wl3d-pop-actions button { appearance:none; cursor:pointer; flex:1; border-radius:10px;
     padding:9px 10px; font:700 12px/1 Inter,system-ui,sans-serif; border:1px solid #e7e0f0;
     background:#f6f2fb; color:#5f596e; }
@@ -544,6 +563,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       layout: "timeline",
       groups: new Set(GROUPS.map((group) => group.id)),
       selectedId: null,
+      highlightIds: null,
       showLabels: true,
     };
 
@@ -628,8 +648,14 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     let labelEntries = [];
 
     function nodeColor(node) {
-      const selected = state.selectedId;
       const base = COLORS[node.label] || "#b6aecc";
+      const highlight = state.highlightIds;
+      if (highlight && highlight.size) {
+        if (node.__id === state.selectedId) return "#5c67ef";
+        if (highlight.has(node.__id)) return HIGHLIGHT[node.label] || base;
+        return "#d4cde1";
+      }
+      const selected = state.selectedId;
       if (!selected) return base;
       if (node.__id === selected) return "#5c67ef";
       if (neighborsOf(selected).has(node.__id)) return base;
@@ -638,10 +664,14 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
 
     function linkColor(link) {
       const style = LINK_STYLE[link.type] || { color: "#c9bfe4" };
-      const selected = state.selectedId;
-      if (!selected) return style.color;
       const source = typeof link.source === "object" ? String(link.source.id) : String(link.source);
       const target = typeof link.target === "object" ? String(link.target.id) : String(link.target);
+      const highlight = state.highlightIds;
+      if (highlight && highlight.size) {
+        return highlight.has(source) && highlight.has(target) ? "#7b6cdb" : "#e8e3f0";
+      }
+      const selected = state.selectedId;
+      if (!selected) return style.color;
       if (source === selected || target === selected) return "#7b6cdb";
       const near = neighborsOf(selected);
       if (near.has(source) && near.has(target)) return style.color;
@@ -650,10 +680,14 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
 
     function linkOpacity(link) {
       const style = LINK_STYLE[link.type] || { opacity: 0.25 };
-      const selected = state.selectedId;
-      if (!selected) return style.opacity;
       const source = typeof link.source === "object" ? String(link.source.id) : String(link.source);
       const target = typeof link.target === "object" ? String(link.target.id) : String(link.target);
+      const highlight = state.highlightIds;
+      if (highlight && highlight.size) {
+        return highlight.has(source) && highlight.has(target) ? 0.92 : 0.04;
+      }
+      const selected = state.selectedId;
+      if (!selected) return style.opacity;
       if (source === selected || target === selected) return 0.95;
       const near = neighborsOf(selected);
       if (near.has(source) && near.has(target)) return style.opacity;
@@ -662,10 +696,14 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
 
     function linkWidth(link) {
       const style = LINK_STYLE[link.type] || { width: 0.4 };
-      const selected = state.selectedId;
-      if (!selected) return style.width;
       const source = typeof link.source === "object" ? String(link.source.id) : String(link.source);
       const target = typeof link.target === "object" ? String(link.target.id) : String(link.target);
+      const highlight = state.highlightIds;
+      if (highlight && highlight.size) {
+        return highlight.has(source) && highlight.has(target) ? Math.max(1.6, style.width + 0.8) : style.width;
+      }
+      const selected = state.selectedId;
+      if (!selected) return style.width;
       if (source === selected || target === selected) return Math.max(1.4, style.width + 0.6);
       return style.width;
     }
@@ -749,7 +787,10 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
         .onNodeHover((node) => {
           canvasHost.style.cursor = node ? "pointer" : "grab";
         })
-        .onBackgroundClick(() => selectNode(null))
+        .onBackgroundClick(() => {
+          selectNode(null);
+          clearHighlightInternal();
+        })
         .onEngineStop(() => updateLabels());
 
       graph.cooldownTicks(0).warmupTicks(0);
@@ -805,8 +846,12 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       });
 
       ordered.forEach(({ node, label, w, h }) => {
-        const visible =
-          state.showLabels && visibleNode(node) && (!state.selectedId || neighborsOf(state.selectedId).has(node.__id));
+        let visible = state.showLabels && visibleNode(node);
+        if (visible && state.highlightIds && state.highlightIds.size) {
+          visible = state.highlightIds.has(node.__id);
+        } else if (visible && state.selectedId) {
+          visible = neighborsOf(state.selectedId).has(node.__id);
+        }
         if (!visible) {
           label.style.opacity = "0";
           return;
@@ -836,10 +881,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     function selectNode(id) {
       state.selectedId = id && byId.has(id) ? id : null;
       if (!graph) return;
-      graph.nodeColor(nodeColor);
-      graph.linkColor(linkColor);
-      graph.linkOpacity(linkOpacity);
-      graph.linkWidth(linkWidth);
+      refreshColors();
       if (state.selectedId) {
         const node = byId.get(state.selectedId);
         renderPopover(node);
@@ -851,6 +893,20 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       } else {
         popover.hidden = true;
       }
+      updateLabels();
+    }
+
+    function refreshColors() {
+      if (!graph) return;
+      graph.nodeColor(nodeColor);
+      graph.linkColor(linkColor);
+      graph.linkOpacity(linkOpacity);
+      graph.linkWidth(linkWidth);
+    }
+
+    function clearHighlightInternal() {
+      state.highlightIds = null;
+      refreshColors();
       updateLabels();
     }
 
@@ -1026,6 +1082,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
         </div>
         <div class="wl3d-pop-actions">
           ${action && typeof options?.onAction === "function" ? `<button type="button" class="primary" data-act="primary">${esc(action.label)}</button>` : ""}
+          ${["Insight", "ExperimentResult"].includes(node.label) && typeof options?.onAction === "function" ? `<button type="button" data-act="path">Evidence path</button>` : ""}
           <button type="button" data-act="center">Center</button>
         </div>`;
 
@@ -1035,6 +1092,13 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       if (primary && action) {
         primary.addEventListener("click", () => {
           if (typeof options?.onAction === "function") options.onAction(action.kind, action.id);
+          selectNode(null);
+        });
+      }
+      const pathButton = popover.querySelector('[data-act="path"]');
+      if (pathButton) {
+        pathButton.addEventListener("click", () => {
+          if (typeof options?.onAction === "function") options.onAction("evidence-path", p.id || node.__id);
           selectNode(null);
         });
       }
@@ -1084,6 +1148,7 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     bar.querySelector('[data-action="fit"]').addEventListener("click", () => {
       if (graph) graph.zoomToFit(800, 80);
       if (state.selectedId) selectNode(null);
+      clearHighlightInternal();
     });
 
     bar.querySelector('[data-action="top"]').addEventListener("click", () => {
@@ -1205,6 +1270,15 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
       },
       select(id) {
         selectNode(id == null ? null : String(id));
+      },
+      highlight(ids) {
+        state.highlightIds = new Set(Array.from(ids || []).map(String));
+        refreshColors();
+        updateLabels();
+      },
+      clearHighlight() {
+        clearHighlightInternal();
+        updateLabels();
       },
       fit() {
         if (graph) graph.zoomToFit(800, 80);
