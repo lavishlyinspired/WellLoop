@@ -262,6 +262,8 @@
     box-shadow: 0 6px 16px rgba(102,86,201,.30); }
   .wl3d-btn.wide { width:auto; padding:0 12px; font:600 12px/1 Inter,system-ui,sans-serif; gap:6px; grid-auto-flow:column; }
   .wl3d-labels-mode { font:700 10px/1 Inter,system-ui,sans-serif; letter-spacing:.02em; }
+  .wl3d-embedded .wl3d-pop { width:300px; }
+  .wl3d-embedded .wl3d-pop-title { font-size:18px; }
   .wl3d-btn[data-action="back"] { display:none; }
   body.graph-overlay .wl3d-btn[data-action="back"] { display:inline-flex; align-items:center; gap:6px; }
   .wl3d-divider { width:1px; height:20px; background:#ece6f1; margin:0 3px; }
@@ -610,6 +612,7 @@
 
     const root = document.createElement("div");
     root.className = "wl3d-root";
+    if (options?.embedded) root.classList.add("wl3d-embedded");
     const canvasHost = document.createElement("div");
     canvasHost.className = "wl3d-canvas";
     root.appendChild(canvasHost);
@@ -667,6 +670,13 @@
       </div>
       <div class="wl3d-dock-foot">Drag to orbit · scroll to zoom · click a node for detail</div>`;
     root.appendChild(dock);
+
+    // Embedded in the Relate page: no second "Relate" button and a compact dock.
+    if (options?.embedded) {
+      dock.classList.add("collapsed");
+      const relateButton = bar.querySelector('[data-action="relate"]');
+      if (relateButton) relateButton.style.display = "none";
+    }
 
     const labelLayer = document.createElement("div");
     labelLayer.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:3;";

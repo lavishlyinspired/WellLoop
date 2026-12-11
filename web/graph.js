@@ -283,13 +283,13 @@
     const ci =
       result.ciLow == null || result.ciHigh == null
         ? ""
-        : `95% CI ${Number(result.ciLow).toFixed(0)} to ${Number(result.ciHigh).toFixed(0)} min`;
+        : `likely range ${Number(result.ciLow).toFixed(0)} to ${Number(result.ciHigh).toFixed(0)} min`;
 
     const phaseCard = (name, s) => `
       <div class="phase-card">
         <h4>${esc(name)}</h4>
         <div class="big">${s.meanOnset == null ? "—" : Number(s.meanOnset).toFixed(0)}</div>
-        <div class="note">minutes after 22:00 · n=${s.n}</div>
+        <div class="note">minutes after 22:00 · ${s.n} nights logged</div>
         <div class="note">energy ${s.meanEnergy == null ? "—" : Number(s.meanEnergy).toFixed(1)} · missing ${s.missingDays}</div>
       </div>`;
 

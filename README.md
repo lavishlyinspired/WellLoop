@@ -57,21 +57,25 @@ change, and stores the result and its evidence path in the graph.
 
 ## Screenshots
 
-| Today | Evidence |
+| Today | Journal |
 |---|---|
-| ![Today tab: sleep, habits, energy and data gaps](docs/images/today.png) | ![Evidence tab: association, window, sample size, confounders](docs/images/evidence.png) |
+| ![Today tab: sleep, habits, energy and data provenance](docs/images/today.png) | ![Journal: one card per day, with sleep, energy, habits and check-ins](docs/images/journal.png) |
 
-| Experiments page | Relate console |
+| Evidence | Experiments page |
 |---|---|
-| ![Experiments page: phases, adherence, result, confounders](docs/images/experiment.png) | ![Read-only Cypher presets with live results and timing](docs/images/console.png) |
+| ![Evidence tab: association, window, sample size, confounders](docs/images/evidence.png) | ![Experiments page: phases, adherence, result, confounders](docs/images/experiment.png) |
+
+| Relate console | Live graph inside Relate |
+|---|---|
+| ![Read-only Cypher presets with live results and timing](docs/images/console.png) | ![Clicking a query row opens the graph canvas beside the console](docs/images/relate-inline.png) |
 
 | Dedicated 3D graph | In-app Run page (Relate WASM) |
 |---|---|
 | ![3D timeline graph with the node inspector](docs/images/graph-orbit.png) | ![Run page: query the same store in Relate WebAssembly](docs/images/run.png) |
 
-| Zero-install static export | PDF experiment report |
+| PDF experiment report | Zero-install static export |
 |---|---|
-| ![Static 3D export with no server](docs/images/static-3d.png) | ![PDF report with charts, the phase table and day-by-day evidence](docs/images/report.png) |
+| ![PDF report with charts, the phase table and day-by-day evidence](docs/images/report.png) | ![Static 3D export with no server](docs/images/static-3d.png) |
 
 The graph, the console and the Run page all read the same committed store. The
 [3D export](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html)

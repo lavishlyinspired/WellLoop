@@ -307,6 +307,11 @@ async def today(date: str | None = None) -> dict:
     return value
 
 
+@app.get("/api/journal")
+async def journal(limit: int = 60) -> dict:
+    return analytics.journal(_store()._conn, _person(), limit=limit)
+
+
 @app.get("/api/patterns")
 async def patterns(windowDays: int = 90) -> dict:
     return analytics.association(_store()._conn, _person(), window_days=windowDays)

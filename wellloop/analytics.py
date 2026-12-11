@@ -108,6 +108,105 @@ def daily_context(
     return row
 
 
+def journal(conn: relate.Connection, person_id: str, limit: int = 60) -> dict:
+    """A chronological feed of Day nodes with their connected context."""
+    max_row = _rows(
+        conn,
+        "MATCH (p:Person {id: $pid})-[:HAS_DAY]->(d:Day) RETURN max(d.dayIndex) AS maxIndex",
+        {"pid": person_id},
+    )
+    max_index = max_row[0]["maxIndex"] if max_row and max_row[0]["maxIndex"] is not None else 0
+    min_index = max(0, max_index - max(0, limit) + 1)
+    rows = _rows(
+        conn,
+        """
+        MATCH (p:Person {id: $pid})-[:HAS_DAY]->(d:Day)
+        WHERE d.dayIndex >= $minIndex
+        OPTIONAL MATCH (d)-[:HAS_SLEEP]->(s:SleepSession)
+        OPTIONAL MATCH (d)-[:HAS_MOOD]->(m:MoodEntry)
+        RETURN d.id AS id, d.date AS date, d.dayIndex AS dayIndex, d.weekday AS weekday,
+               d.phase AS phase,
+               s.onsetTime AS sleepOnset, s.durationMin AS sleepDuration,
+               s.quality AS sleepQuality,
+               m.energy AS energy, m.stress AS stress, m.mood AS mood,
+               m.notes AS moodNotes
+        ORDER BY d.dayIndex DESC
+        """,
+        {"pid": person_id, "minIndex": min_index},
+    )
+    by_id = {row["id"]: row for row in rows}
+    for row in rows:
+        row["habits"] = []
+        row["activities"] = []
+        row["checkins"] = []
+        row["confounders"] = []
+
+    habits = _rows(
+        conn,
+        """
+        MATCH (p:Person {id: $pid})-[:HAS_DAY]->(d:Day)-[:HAS_HABIT]->(h:HabitEvent)
+        WHERE d.dayIndex >= $minIndex
+        RETURN d.id AS id, h.label AS label, h.type AS type, h.time AS time, h.value AS value
+        ORDER BY d.dayIndex
+        """,
+        {"pid": person_id, "minIndex": min_index},
+    )
+    activities = _rows(
+        conn,
+        """
+        MATCH (p:Person {id: $pid})-[:HAS_DAY]->(d:Day)-[:HAS_ACTIVITY]->(a:ActivitySession)
+        WHERE d.dayIndex >= $minIndex
+        RETURN d.id AS id, a.type AS type, a.durationMin AS durationMin
+        ORDER BY d.dayIndex
+        """,
+        {"pid": person_id, "minIndex": min_index},
+    )
+    checkins = _rows(
+        conn,
+        """
+        MATCH (c:CheckIn)-[:FOR_DAY]->(d:Day)
+        WHERE d.dayIndex >= $minIndex
+        RETURN d.id AS id, c.status AS status, c.notes AS notes
+        ORDER BY d.dayIndex
+        """,
+        {"minIndex": min_index},
+    )
+    confounders = _rows(
+        conn,
+        """
+        MATCH (cf:Confounder)-[:OCCURS_ON]->(d:Day)
+        WHERE d.dayIndex >= $minIndex
+        RETURN d.id AS id, cf.label AS label, cf.name AS name
+        ORDER BY d.dayIndex
+        """,
+        {"minIndex": min_index},
+    )
+
+    for row in habits:
+        entry = by_id.get(row["id"])
+        if entry is not None:
+            entry["habits"].append(row)
+    for row in activities:
+        entry = by_id.get(row["id"])
+        if entry is not None:
+            entry["activities"].append(row)
+    for row in checkins:
+        entry = by_id.get(row["id"])
+        if entry is not None:
+            entry["checkins"].append(row)
+    for row in confounders:
+        entry = by_id.get(row["id"])
+        if entry is not None:
+            entry["confounders"].append(row)
+
+    return {
+        "person": person_id,
+        "count": len(rows),
+        "window": {"from": rows[-1]["date"] if rows else None, "to": rows[0]["date"] if rows else None},
+        "days": rows,
+    }
+
+
 def pattern_rows(
     conn: relate.Connection, person_id: str, window_days: int = 90
 ) -> list[dict]:

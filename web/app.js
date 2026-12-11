@@ -4,6 +4,7 @@
   const state = {
     health: null,
     today: null,
+    journal: null,
     pattern: null,
     insights: [],
     experiments: [],
@@ -17,6 +18,7 @@
     detail: null,
     page: "today",
     graphView: null,
+    relateGraphView: null,
     searchIndex: [],
     searchHits: [],
     searchActive: -1,
@@ -215,7 +217,7 @@
     }
     const ci =
       p.ciOnset && p.ciOnset.low != null
-        ? `95% CI ${fmtNumber(p.ciOnset.low)} to ${fmtNumber(p.ciOnset.high)} min`
+        ? `likely range ${fmtNumber(p.ciOnset.low)} to ${fmtNumber(p.ciOnset.high)} min`
         : "";
     openModal(`
       <div class="modal-head">
@@ -275,7 +277,7 @@
       </div>
       <div class="modal-stats">
         <div><span>Onset change</span><b>${delta == null ? "—" : `${delta > 0 ? "+" : ""}${fmtNumber(delta)} min`}</b><small>${
-          result.ciLow == null ? "" : `95% CI ${fmtNumber(result.ciLow)} to ${fmtNumber(result.ciHigh)}`
+          result.ciLow == null ? "" : `likely range ${fmtNumber(result.ciLow)} to ${fmtNumber(result.ciHigh)} min`
         }</small></div>
         <div><span>Adherence</span><b>${result.adherenceRate == null ? "—" : `${Math.round(result.adherenceRate * 100)}%`}</b><small>check-ins</small></div>
       </div>
@@ -452,7 +454,7 @@
   }
 
   function showPage(name) {
-    const valid = ["today", "evidence", "experiments", "graph", "relate", "run"];
+    const valid = ["today", "journal", "evidence", "experiments", "graph", "relate", "run"];
     if (!valid.includes(name)) return;
     state.page = name;
     document.body.dataset.page = name;
@@ -466,6 +468,7 @@
     );
     const labels = {
       today: "Today",
+      journal: "Journal",
       evidence: "Evidence",
       experiments: "Experiments",
       graph: "Graph",
@@ -499,6 +502,63 @@
     state.graphReturn = null;
     document.body.classList.remove("graph-overlay");
     showPage(back);
+  }
+
+  function ensureRelateGraph() {
+    const host = $("#relate-graph-root");
+    if (!host || !state.graph) return null;
+    if (state.relateGraphView) return state.relateGraphView;
+    state.relateGraphView = WellLoop3D.render(host, state.graph, {
+      source: dbLabel(state.health?.db || "examples/demo.rl"),
+      relate: state.health?.relate || "",
+      embedded: true,
+      onAction: (action, id) => {
+        if (action === "experiment") {
+          showPage("experiments");
+          if (id) selectExperiment(id);
+        } else if (action === "evidence") {
+          openEvidenceFor(id);
+        } else if (action === "evidence-path") {
+          highlightEvidencePath(id);
+        } else if (action === "help") {
+          openGraphHelpModal();
+        }
+      },
+    });
+    return state.relateGraphView;
+  }
+
+  function openRelateGraph(ids, title = "Highlighted context") {
+    const split = $("#relate-split");
+    const canvas = $("#relate-canvas");
+    if (!split || !canvas) {
+      // Not on the Relate page (e.g. graph help) — fall back to the overlay.
+      openGraphOverlay("relate");
+      return;
+    }
+    canvas.hidden = false;
+    split.classList.add("open");
+    const titleEl = $("#relate-canvas-title");
+    if (titleEl) titleEl.textContent = title;
+    const view = ensureRelateGraph();
+    if (!view) return;
+    requestAnimationFrame(() => {
+      view.fit();
+      if (ids && ids.length) {
+        view.highlight(ids);
+        // A single result opens its detail; a multi-node highlight keeps the canvas clear.
+        if (ids.length === 1) view.select(ids[0]);
+        else view.select(null);
+      }
+    });
+  }
+
+  function closeRelateGraph() {
+    const split = $("#relate-split");
+    const canvas = $("#relate-canvas");
+    if (split) split.classList.remove("open");
+    if (canvas) canvas.hidden = true;
+    if (state.relateGraphView) state.relateGraphView.clearHighlight();
   }
 
   function ensureGraph() {
@@ -752,11 +812,31 @@
   }
 
   function balanceFor(t, active) {
-    const sleep = t.sleepDuration != null ? clamp((t.sleepDuration / 450) * 100, 0, 100) : 55;
-    const energy = t.energy != null ? clamp(60 + (t.energy - 5) * 8, 0, 100) : 55;
-    const stress = t.stress != null ? clamp(60 + (7 - t.stress) * 6, 0, 100) : 55;
-    const adherence = active ? 88 : 70;
-    const score = Math.round(sleep * 0.35 + energy * 0.25 + stress * 0.15 + adherence * 0.25);
+    const signals = [];
+    if (t.sleepDuration != null) signals.push([clamp((t.sleepDuration / 450) * 100, 0, 100), 0.35]);
+    if (t.energy != null) signals.push([clamp(60 + (t.energy - 5) * 8, 0, 100), 0.25]);
+    if (t.stress != null) signals.push([clamp(60 + (7 - t.stress) * 6, 0, 100), 0.15]);
+    let adherence =
+      active && active.result && active.result.adherenceRate != null
+        ? active.result.adherenceRate * 100
+        : null;
+    if (
+      adherence == null &&
+      active &&
+      state.detail &&
+      state.detail.id === active.id &&
+      (state.detail.checkins || []).length
+    ) {
+      const statuses = state.detail.checkins.map((item) => item.status);
+      const done = statuses.filter((status) => status === "done").length;
+      adherence = (done / statuses.length) * 100;
+    }
+    if (adherence != null) signals.push([clamp(adherence, 0, 100), 0.25]);
+
+    const weight = signals.reduce((sum, [, w]) => sum + w, 0) || 1;
+    const score = signals.length
+      ? Math.round(signals.reduce((sum, [value, w]) => sum + value * w, 0) / weight)
+      : 0;
     const label =
       score >= 80 ? "In a good rhythm" : score >= 68 ? "Finding its balance" : "A gentle reset could help";
     const headline =
@@ -765,12 +845,19 @@
         : score >= 68
           ? "Your day is finding its balance."
           : "Today might call for a softer pace.";
-    const copy =
-      "Your sleep looks close to your recent rhythm. A little movement and a mindful pause could make today feel even better.";
+
+    const parts = [];
+    if (t.sleepDuration != null) parts.push(`you slept ${fmtMinutes(t.sleepDuration)}`);
+    if (t.sleepOnset) parts.push(`fell asleep at ${t.sleepOnset}`);
+    if (t.energy != null) parts.push(`energy is ${t.energy}/10`);
+    if (t.stress != null) parts.push(`stress is ${t.stress}/10`);
+    const copy = parts.length
+      ? `From today's graph: ${joinList(parts)}.`
+      : "Log a sleep session and a mood entry to see today's balance.";
 
     const week = lastDays(7);
     const avgEnergy = avg(week.map(energyOf));
-    let delta = "A personal summary from today's demo data.";
+    let delta = "Computed from today's graph, not a hardcoded score.";
     if (t.energy != null && avgEnergy != null) {
       const diff = t.energy - avgEnergy;
       const direction = diff >= 0 ? "↑" : "↓";
@@ -916,7 +1003,7 @@
           <div class="tip">✦ &nbsp; <b>Gentle reminder</b><br />Small steps count.</div>
         </div>
         <div class="dailycard">
-          <div class="cardtop">Daily balance <small>From today's demo data</small></div>
+          <div class="cardtop">Daily balance <small>From today's graph</small></div>
           <div class="balance-score">
             <div class="ring" style="--p:${b.score}">
               <strong>${b.score}</strong>
@@ -955,6 +1042,11 @@
         </div>
       </div>
 
+      <div class="provenance">
+        <span class="provenance-dot"></span>
+        <p><b>Read from your Relate graph for ${esc(fmtDate(t.date))}.</b> Sleep comes from <code>SleepSession</code>, energy and stress from <code>MoodEntry</code>. The demo store is synthetic, but every value is computed from nodes — nothing here is hardcoded.</p>
+      </div>
+
       <div class="content grid">
         <div class="card">
           <div class="cardhead">
@@ -972,7 +1064,7 @@
         <div class="card">
           <div class="cardhead">
             <div><h3>Today's moments</h3><p>A few things in your day</p></div>
-            <button class="link" type="button" data-go="evidence">Journal →</button>
+            <button class="link" type="button" data-go="journal">Journal →</button>
           </div>
           <div class="events">
             ${moments
@@ -1001,7 +1093,7 @@
           </div>
           <div class="evidence-note"><b>Not a causal finding.</b> ${
             state.pattern
-              ? `n=${state.pattern.n.onsetCaffeine} vs ${state.pattern.n.onsetNoCaffeine} · ${state.pattern.missing} incomplete days.`
+              ? `${state.pattern.n.onsetCaffeine} caffeine days vs ${state.pattern.n.onsetNoCaffeine} without · ${state.pattern.missing} incomplete days.`
               : "Small synthetic sample."
           }</div>
           <button class="link" type="button" data-open-pattern>Explore this pattern →</button>
@@ -1161,6 +1253,114 @@
     }
   }
 
+  /* ---------------- journal ---------------- */
+
+  function renderJournal() {
+    const root = $("#page-journal");
+    const data = state.journal;
+    const days = (data && data.days) || [];
+    if (!days.length) {
+      root.innerHTML = `<div class="card"><p class="empty">No journal entries yet. Log a check-in to start.</p></div>`;
+      return;
+    }
+
+    const chips = (items, tone) =>
+      items.map((item) => `<span class="chip${tone ? ` ${tone}` : ""}">${esc(item)}</span>`).join("");
+
+    const card = (day) => {
+      const habits = (day.habits || []).map((item) => item.label || item.type).filter(Boolean);
+      const activities = (day.activities || []).map((item) => item.type).filter(Boolean);
+      const checkins = (day.checkins || []).map((item) => item.status).filter(Boolean);
+      const confounders = (day.confounders || [])
+        .map((item) => (item.label || item.name || "").replaceAll("_", " "))
+        .filter(Boolean);
+      const done = checkins.filter((status) => status === "done").length;
+      const rest = checkins.filter((status) => status !== "done");
+      return `
+        <article class="journal-day">
+          <header class="journal-day-head">
+            <div>
+              <div class="journal-date">${esc(fmtDate(day.date))}</div>
+              <div class="journal-sub">${esc(day.phase || "logged day")}</div>
+            </div>
+            <button class="link" type="button" data-journal-day="${esc(day.id)}">Open in graph →</button>
+          </header>
+          <div class="journal-stats">
+            <div><span>Sleep</span><b>${day.sleepDuration == null ? "—" : fmtMinutes(day.sleepDuration)}</b><small>${
+              day.sleepQuality == null ? "" : `quality ${day.sleepQuality}/10`
+            }</small></div>
+            <div><span>Onset</span><b>${day.sleepOnset ? esc(day.sleepOnset) : "—"}</b></div>
+            <div><span>Energy</span><b>${day.energy == null ? "—" : `${day.energy}/10`}</b></div>
+            <div><span>Stress</span><b>${day.stress == null ? "—" : `${day.stress}/10`}</b></div>
+          </div>
+          ${
+            habits.length || activities.length
+              ? `<div class="journal-chips"><span class="journal-chip-label">Logged</span>${chips([
+                  ...habits,
+                  ...activities,
+                ])}</div>`
+              : ""
+          }
+          ${
+            checkins.length
+              ? `<div class="journal-chips"><span class="journal-chip-label">Check-ins</span>${
+                  done ? `<span class="chip ok">${done} done</span>` : ""
+                }${chips(rest, "warn")}</div>`
+              : ""
+          }
+          ${
+            confounders.length
+              ? `<div class="journal-chips"><span class="journal-chip-label">Context</span>${chips(
+                  confounders,
+                  "rose"
+                )}</div>`
+              : ""
+          }
+        </article>`;
+    };
+
+    root.innerHTML = `
+      <div class="head">
+        <div>
+          <div class="eyebrow">A moment for yourself</div>
+          <h1>Your journal.</h1>
+          <p class="sub">Every day you logged, straight from your Relate graph. No streaks, no pressure.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn secondary" type="button" data-go="graph">Open the graph →</button>
+          <button class="btn" type="button" id="journal-checkin">＋ Check in</button>
+        </div>
+      </div>
+
+      <div class="journal-layout">
+        <div class="journal-feed">${days.map(card).join("")}</div>
+        <aside class="journal-side">
+          <div class="card">
+            <div class="cardhead"><div><h3>Where this comes from</h3><p>One card per Day node</p></div><span class="pill derived">Relate</span></div>
+            <ul class="limit-list">
+              <li><b>Sleep</b> from <code>SleepSession</code>.</li>
+              <li><b>Energy and stress</b> from <code>MoodEntry</code>.</li>
+              <li><b>Habits and activities</b> from <code>HabitEvent</code> and <code>ActivitySession</code>.</li>
+              <li><b>Context</b> from <code>Confounder</code> and <code>CheckIn</code>.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="cardhead"><div><h3>${data.count} days in view</h3><p>${esc(
+              data.window && data.window.from ? data.window.from : ""
+            )} to ${esc(data.window && data.window.to ? data.window.to : "")}</p></div></div>
+            <p class="note">Click any day to see it highlighted in the graph.</p>
+          </div>
+        </aside>
+      </div>`;
+
+    bindGo(root);
+    const checkin = $("#journal-checkin");
+    if (checkin) checkin.addEventListener("click", () => openCheckinModal());
+    $$("[data-journal-day]", root).forEach((button) => {
+      button.addEventListener("click", () => centerNode(button.dataset.journalDay));
+    });
+  }
+
   /* ---------------- evidence ---------------- */
 
   function renderEvidence() {
@@ -1174,7 +1374,7 @@
     const deltaEnergy = p.deltaEnergy;
     const ci =
       p.ciOnset && p.ciOnset.low != null
-        ? `95% CI ${fmtNumber(p.ciOnset.low)} to ${fmtNumber(p.ciOnset.high)} min`
+        ? `likely range ${fmtNumber(p.ciOnset.low)} to ${fmtNumber(p.ciOnset.high)} min`
         : "";
     const next = state.next[0];
     const resultInsight =
@@ -1222,8 +1422,8 @@
         <div class="dailycard">
           <div class="cardtop">The numbers <small>${esc(p.window.startDate)} to ${esc(p.window.endDate)}</small></div>
           <div class="metrics" style="grid-template-columns:1fr 1fr; margin:16px 0 0">
-            <div class="metric"><div class="metrichead">Caffeine days</div><div class="value">${p.n.caffeineDays}</div><div class="foot">n=${p.n.onsetCaffeine} with sleep</div></div>
-            <div class="metric"><div class="metrichead">No caffeine</div><div class="value">${p.n.noCaffeineDays}</div><div class="foot">n=${p.n.onsetNoCaffeine} with sleep</div></div>
+            <div class="metric"><div class="metrichead">Caffeine days</div><div class="value">${p.n.caffeineDays}</div><div class="foot">${p.n.onsetCaffeine} with sleep data</div></div>
+            <div class="metric"><div class="metrichead">No caffeine</div><div class="value">${p.n.noCaffeineDays}</div><div class="foot">${p.n.onsetNoCaffeine} with sleep data</div></div>
             <div class="metric"><div class="metrichead">Onset difference</div><div class="value">${deltaOnset == null ? "—" : `${deltaOnset > 0 ? "+" : ""}${fmtNumber(deltaOnset)} min`}</div><div class="foot">${esc(ci)}</div></div>
             <div class="metric"><div class="metrichead">Energy difference</div><div class="value">${deltaEnergy == null ? "—" : `${deltaEnergy > 0 ? "+" : ""}${fmtNumber(deltaEnergy, 1)}`}</div><div class="foot">${deltaEnergy != null && deltaEnergy < 0 ? "Lower with caffeine" : "Higher with caffeine"}</div></div>
           </div>
@@ -1442,7 +1642,7 @@
     const ci =
       result.ciLow == null || result.ciHigh == null
         ? ""
-        : `95% CI ${fmtNumber(result.ciLow)} to ${fmtNumber(result.ciHigh)} min`;
+        : `likely range ${fmtNumber(result.ciLow)} to ${fmtNumber(result.ciHigh)} min`;
     rows.push(
       `<li><span class="result-dot sleep"></span><div>${sleepText}${ci ? `<small>${esc(ci)}</small>` : ""}</div></li>`
     );
@@ -1536,7 +1736,7 @@
         </div>
         <div class="row mt-12">
           <span class="badge">plan locked ${esc((plan.lockedAt || detail.lockedAt || "").slice(0, 10))}</span>
-          <span class="badge">min n=${esc(plan.minN ?? "—")}</span>
+          <span class="badge">at least ${esc(plan.minN ?? "—")} nights</span>
           <span class="badge">primary ${esc(detail.primaryOutcome || "sleep_onset_min")}</span>
         </div>
         <div class="eyebrow mt-16">Phase comparison</div>
@@ -1742,13 +1942,8 @@
       toast(`No ${label} nodes in this graph.`);
       return;
     }
-    openGraphOverlay("relate");
-    ensureGraph();
-    setTimeout(() => {
-      if (!state.graphView) return;
-      state.graphView.highlight(ids);
-      toast(`${label}: ${ids.length} nodes highlighted`);
-    }, 140);
+    openRelateGraph(ids, `${label} · ${ids.length} nodes`);
+    toast(`${label}: ${ids.length} nodes highlighted`);
   }
 
   function openPrivacyModal() {
@@ -1844,14 +2039,8 @@
             (data.rels || []).map((rel) => rel.type).join(" → ")
           )}</p>`;
         const ids = data.nodes.map((node) => String(node.id));
-        openGraphOverlay("relate");
-        ensureGraph();
-        setTimeout(() => {
-          if (!state.graphView) return;
-          state.graphView.highlight(ids);
-          state.graphView.select(ids[0]);
-          toast(`${ids.length} nodes in the path`);
-        }, 140);
+        openRelateGraph(ids, `Shortest path · ${data.rels.length} hops`);
+        toast(`${ids.length} nodes in the path`);
       } catch (error) {
         result.innerHTML = `<p class="error">${esc(error.message)}</p>`;
       }
@@ -1890,14 +2079,8 @@
           if (!button.dataset.semanticId) return;
           button.addEventListener("click", () => {
             const ids = expandWithNeighbors([button.dataset.semanticId]);
-            openGraphOverlay("relate");
-            ensureGraph();
-            setTimeout(() => {
-              if (!state.graphView) return;
-              state.graphView.highlight(ids);
-              state.graphView.select(button.dataset.semanticId);
-              toast(`${ids.length} nodes highlighted`);
-            }, 140);
+            openRelateGraph(ids, "Semantic matches");
+            toast(`${ids.length} nodes highlighted`);
           });
         });
       } catch (error) {
@@ -1947,6 +2130,7 @@
 
   function renderRelate() {
     const root = $("#page-relate");
+    state.relateGraphView = null;
     const labels = state.schema || [];
     const relCounts = {};
     (state.graph?.links || []).forEach((link) => {
@@ -2009,7 +2193,9 @@
         <div class="rstat wide"><span>Store file</span><b class="mono">${esc(storeLabel)}</b></div>
       </div>
 
-      <div class="relate-layout">
+      <div class="relate-split" id="relate-split">
+        <div class="relate-main">
+        <div class="relate-layout">
         <div class="card console-card">
           <div class="console-head">
             <div>
@@ -2104,6 +2290,18 @@
             </div>
           </div>
         </details>
+      </div>
+        </div>
+        <aside class="relate-canvas" id="relate-canvas" hidden>
+          <div class="relate-canvas-head">
+            <div><div class="eyebrow">Live graph</div><b id="relate-canvas-title">Highlighted context</b></div>
+            <div class="relate-canvas-actions">
+              <button class="btn ghost small" id="relate-canvas-fit" type="button">Fit</button>
+              <button class="btn secondary small" id="relate-canvas-close" type="button">Back to console</button>
+            </div>
+          </div>
+          <div id="relate-graph-root" class="relate-graph-root"></div>
+        </aside>
       </div>`;
 
     const schemaBody = $("#schema-body");
@@ -2142,6 +2340,12 @@
     bindPathExplorer();
     bindSemanticSearch();
 
+    const canvasClose = $("#relate-canvas-close");
+    if (canvasClose) canvasClose.addEventListener("click", closeRelateGraph);
+    const canvasFit = $("#relate-canvas-fit");
+    if (canvasFit)
+      canvasFit.addEventListener("click", () => state.relateGraphView && state.relateGraphView.fit());
+
     const highlight = $("#highlight-query");
     if (highlight) {
       highlight.addEventListener("click", () => {
@@ -2150,17 +2354,8 @@
           toast("This query returns no node ids to highlight.");
           return;
         }
-        openGraphOverlay("relate");
-        ensureGraph();
-        setTimeout(() => {
-          if (!state.graphView) return;
-          state.graphView.highlight(ids);
-          if (ids[0]) {
-            state.graphView.select(ids[0]);
-            state.graphView.focus(ids[0]);
-          }
-          toast(`${ids.length} nodes highlighted`);
-        }, 140);
+        openRelateGraph(ids, "Query results");
+        toast(`${ids.length} nodes highlighted`);
       });
     }
 
@@ -2258,14 +2453,7 @@
         tr.addEventListener("click", () => {
           const ids = expandWithNeighbors(rowIds[Number(tr.dataset.row)]);
           if (!ids.length) return;
-          openGraphOverlay("relate");
-          ensureGraph();
-          setTimeout(() => {
-            if (!state.graphView) return;
-            state.graphView.highlight(ids);
-            state.graphView.select(ids[0]);
-            state.graphView.focus(ids[0]);
-          }, 120);
+          openRelateGraph(ids, "Query row");
         });
       });
       state.lastQueryResult = result;
@@ -2280,10 +2468,11 @@
   /* ---------------- load ---------------- */
 
   async function loadData() {
-    const [health, today, pattern, insights, experiments, next, minmax, graph, schema, queries] =
+    const [health, today, journal, pattern, insights, experiments, next, minmax, graph, schema, queries] =
       await Promise.all([
         api("/api/health"),
         api("/api/today"),
+        api("/api/journal?limit=60"),
         api("/api/patterns?windowDays=90"),
         api("/api/insights"),
         api("/api/experiments"),
@@ -2295,6 +2484,7 @@
       ]);
     state.health = health;
     state.today = today;
+    state.journal = journal;
     state.pattern = pattern;
     state.insights = insights;
     state.experiments = experiments;
@@ -2334,6 +2524,7 @@
 
     buildSearchIndex();
     renderToday();
+    renderJournal();
     renderEvidence();
     renderExperiments();
     renderRelate();
@@ -2343,7 +2534,7 @@
   async function init() {
     bindShell();
     const hash = location.hash.replace("#", "");
-    if (["today", "evidence", "experiments", "graph", "relate", "run"].includes(hash)) {
+    if (["today", "journal", "evidence", "experiments", "graph", "relate", "run"].includes(hash)) {
       state.page = hash;
     }
     try {
