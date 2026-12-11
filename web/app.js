@@ -83,10 +83,11 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
-  function openModal(html) {
+  function openModal(html, options = {}) {
     const modal = $("#modal");
     const box = $("#modal-box");
     if (!modal || !box) return;
+    box.classList.toggle("wide", Boolean(options.wide));
     box.innerHTML = html;
     modal.hidden = false;
     document.body.classList.add("modal-open");
@@ -366,9 +367,12 @@
       button.addEventListener("click", () => showPage(button.dataset.page));
     });
 
-    $("#sidebar-toggle").addEventListener("click", () => {
-      document.querySelector(".app").classList.toggle("sidebar-collapsed");
-    });
+    const sidebarToggle = $("#sidebar-toggle");
+    if (sidebarToggle) {
+      sidebarToggle.addEventListener("click", () => {
+        document.querySelector(".app").classList.toggle("sidebar-collapsed");
+      });
+    }
 
     $("#checkin-shortcut").addEventListener("click", () => openCheckinModal());
 
@@ -1291,6 +1295,16 @@
       )
       .join("");
 
+    const total = experiments.length;
+    const running = experiments.filter((exp) => String(exp.status || "").includes("in_progress")).length;
+    const evaluated = experiments.filter((exp) => exp.result).length;
+    const checkins = detail && detail.checkins ? detail.checkins.length : 0;
+    const adherence =
+      detail && detail.result && detail.result.adherenceRate != null
+        ? Math.round(detail.result.adherenceRate * 100)
+        : null;
+    const nextHyp = (state.next || [])[0];
+
     root.innerHTML = `
       <div class="head">
         <div>
@@ -1300,11 +1314,45 @@
         </div>
         <button class="btn" type="button" id="new-experiment-cta">＋ &nbsp; New experiment</button>
       </div>
-      <div class="pagegrid">
-        <div class="card">
-          <div class="cardhead"><div><h3>Your experiments</h3><p>Curiosity, not pressure</p></div></div>
-          <div class="exp-list">${list || `<p class="empty">No experiments.</p>`}</div>
+
+      <div class="exp-kpis">
+        <div class="kpi"><span>Experiments</span><b>${total}</b><small>${running} running now</small></div>
+        <div class="kpi"><span>Evaluated</span><b>${evaluated}</b><small>with a stored result</small></div>
+        <div class="kpi"><span>Check-ins</span><b>${checkins}</b><small>in the selected plan</small></div>
+        <div class="kpi"><span>Adherence</span><b>${adherence == null ? "—" : `${adherence}%`}</b><small>selected experiment</small></div>
+      </div>
+
+      <div class="pagegrid exp-grid">
+        <div class="exp-side">
+          <div class="card">
+            <div class="cardhead"><div><h3>Your experiments</h3><p>Curiosity, not pressure</p></div><span class="badge">${total}</span></div>
+            <div class="exp-list">${list || `<p class="empty">No experiments.</p>`}</div>
+          </div>
+
+          ${
+            nextHyp
+              ? `<div class="card exp-next">
+                  <div class="eyebrow">What to test next</div>
+                  <h3>${esc(nextHyp.statement)}</h3>
+                  <p class="note mt-8">${esc((nextHyp.reasons || []).join(" · "))}</p>
+                  <button class="btn small mt-12" type="button" data-open-hypothesis="${esc(nextHyp.id)}">Design this experiment →</button>
+                </div>`
+              : ""
+          }
+
+          <div class="card exp-guide">
+            <div class="eyebrow">How it works</div>
+            <h3>One loop, five steps</h3>
+            <ol>
+              <li><b>Hypothesise.</b> Pick one behaviour and one outcome.</li>
+              <li><b>Lock the plan.</b> Baseline and intervention lengths are fixed up front.</li>
+              <li><b>Check in daily.</b> One tap, stored in the same graph.</li>
+              <li><b>Evaluate.</b> Compare the phases and store the result.</li>
+              <li><b>Export.</b> Keep or share the PDF report.</li>
+            </ol>
+          </div>
         </div>
+
         <div class="detail-stack" id="experiment-detail">${detail ? renderExperimentDetail(detail) : `<div class="card"><p class="empty">Select an experiment.</p></div>`}</div>
       </div>`;
 
@@ -1453,6 +1501,25 @@
       <div class="result-overall"><span>Overall</span><p>${esc(overall)}</p></div>`;
   }
 
+  function openPdfPreview(detail) {
+    const id = encodeURIComponent(detail.id);
+    openModal(
+      `
+      <div class="modal-head">
+        <div><div class="eyebrow">PDF report</div><h3 id="modal-title">${esc(detail.name)}</h3><p>Charts, the phase table and every day behind the result. Scroll to read.</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <p class="modal-note">The preview uses your browser's PDF viewer. If it stays blank, <a href="/api/export/experiment/${id}.pdf" target="_blank" rel="noreferrer">open it in a new tab</a> or download it below.</p>
+      <div class="pdf-preview"><iframe title="PDF report preview" src="/api/export/experiment/${id}.pdf"></iframe></div>
+      <div class="modal-actions">
+        <a class="btn secondary" href="/api/export/experiment/${id}.csv" download>CSV</a>
+        <a class="btn secondary" href="/api/export/experiment/${id}.md" target="_blank" rel="noreferrer">Markdown</a>
+        <a class="btn" href="/api/export/experiment/${id}.pdf?download=1" download>Download PDF</a>
+      </div>`,
+      { wide: true }
+    );
+  }
+
   function renderExperimentDetail(detail) {
     const result = detail.result || {};
     const plan = detail.plan || {};
@@ -1502,12 +1569,32 @@
         <div class="row mt-12">
           <button class="btn small" id="evaluate" type="button">Evaluate now</button>
           <button class="btn secondary small" id="daily-checkin" type="button">Daily check-in</button>
-          <a class="btn secondary small" id="export-card" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Export MD</a>
-          <a class="btn secondary small" href="/api/export/experiment/${encodeURIComponent(detail.id)}.json" download>JSON</a>
-          <a class="btn secondary small" href="/api/export/experiment/${encodeURIComponent(detail.id)}.csv" download>CSV</a>
           <button class="btn secondary small" id="focus-experiment" type="button">Focus in graph</button>
         </div>
         <p class="error" id="evaluate-error"></p>
+      </div>
+
+      <div class="card export-card">
+        <div class="cardhead">
+          <div><h3>Take this with you</h3><p>A report you can keep or share</p></div>
+          <span class="pill derived">PDF · MD · CSV · JSON</span>
+        </div>
+        <p class="note">Download a <b>PDF report</b> with a sleep-onset chart, the phase table and every day behind the result. Use Markdown or CSV when you want to keep working in your own notes or a spreadsheet.</p>
+        <div class="export-actions">
+          <button class="btn" id="preview-pdf" type="button">Preview PDF</button>
+          <a class="btn secondary" href="/api/export/experiment/${encodeURIComponent(detail.id)}.pdf?download=1" download>Download PDF</a>
+          <a class="btn secondary" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Markdown</a>
+          <a class="btn secondary" href="/api/export/experiment/${encodeURIComponent(detail.id)}.csv" download>CSV</a>
+          <a class="btn secondary" href="/api/export/experiment/${encodeURIComponent(detail.id)}.json" download>JSON</a>
+        </div>
+        <div class="export-use">
+          <div class="eyebrow">What to do with it</div>
+          <ul>
+            <li>Share it with a clinician, coach or friend when you talk about sleep and energy.</li>
+            <li>Keep it as a dated record, then re-export after more days to compare like with like.</li>
+            <li>Bring the CSV into a spreadsheet if you want to check the numbers yourself.</li>
+          </ul>
+        </div>
       </div>`;
   }
 
@@ -1534,10 +1621,8 @@
       });
     }
 
-    const exportCard = $("#export-card");
-    if (exportCard) {
-      exportCard.addEventListener("click", () => toast("Preparing the Markdown card…"));
-    }
+    const previewPdf = $("#preview-pdf");
+    if (previewPdf) previewPdf.addEventListener("click", () => openPdfPreview(detail));
 
     const focus = $("#focus-experiment");
     if (focus) {

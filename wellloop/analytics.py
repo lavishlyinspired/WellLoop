@@ -179,12 +179,30 @@ def association(
             else "higher" if delta_energy is not None and delta_energy > 0.05
             else "about the same"
         )
+        energy_phrase = ""
+        if delta_energy is not None:
+            if delta_energy < -0.05:
+                energy_phrase = (
+                    f" and felt slightly less energetic the next day "
+                    f"({abs(delta_energy):.1f} points lower)"
+                )
+            elif delta_energy > 0.05:
+                energy_phrase = (
+                    f" and felt slightly more energetic the next day "
+                    f"({abs(delta_energy):.1f} points higher)"
+                )
+            else:
+                energy_phrase = " and your next-day energy was about the same"
+        if direction == "about the same":
+            sleep_phrase = "you fell asleep at about the same time on average"
+        else:
+            sleep_phrase = (
+                f"you fell asleep {abs(delta_onset):.0f} minutes {direction} on average"
+            )
         summary = (
-            f"On days with afternoon caffeine, sleep onset was {abs(delta_onset):.0f} minutes "
-            f"{direction} on average (n={len(caf_onset)} vs {len(no_onset)}), and next-day "
-            f"energy was {energy_direction}"
-            + (f" by {abs(delta_energy):.1f} points" if delta_energy is not None else "")
-            + ". This is an association in your own data, not proof that caffeine caused the difference."
+            f"On days when you had caffeine in the afternoon, {sleep_phrase}{energy_phrase}. "
+            "This suggests afternoon caffeine may affect your sleep, but it doesn't "
+            "prove caffeine was the cause."
         )
         claim_type = "association"
     else:

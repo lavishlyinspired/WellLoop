@@ -51,7 +51,7 @@ def test_association_is_grounded(conn) -> None:
     assert result["deltaOnsetMin"] > 20
     assert result["ciOnset"]["low"] > 0
     assert result["deltaEnergy"] < 0
-    assert "not proof" in result["summary"]
+    assert "doesn't prove" in result["summary"]
 
 
 def test_experiment_evaluation(conn) -> None:

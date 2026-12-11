@@ -261,6 +261,7 @@
   .wl3d-btn.active { color:#fff; background:linear-gradient(120deg,#7668dc,#5d69ee);
     box-shadow: 0 6px 16px rgba(102,86,201,.30); }
   .wl3d-btn.wide { width:auto; padding:0 12px; font:600 12px/1 Inter,system-ui,sans-serif; gap:6px; grid-auto-flow:column; }
+  .wl3d-labels-mode { font:700 10px/1 Inter,system-ui,sans-serif; letter-spacing:.02em; }
   .wl3d-btn[data-action="back"] { display:none; }
   body.graph-overlay .wl3d-btn[data-action="back"] { display:inline-flex; align-items:center; gap:6px; }
   .wl3d-divider { width:1px; height:20px; background:#ece6f1; margin:0 3px; }
@@ -519,10 +520,18 @@
   }
 
   function shouldLabel(node) {
-    if (node.label === "Day") return Number.isInteger(node.dayIndex) && node.dayIndex % 21 === 0;
-    return ["Person", "Experiment", "ExperimentResult", "Insight", "Hypothesis", "Confounder"].includes(
-      node.label
-    );
+    if (node.label === "Day") return Number.isInteger(node.dayIndex) && node.dayIndex % 14 === 0;
+    return [
+      "Person",
+      "Experiment",
+      "ExperimentPhase",
+      "AnalysisPlan",
+      "ExperimentResult",
+      "EvidenceWindow",
+      "Insight",
+      "Hypothesis",
+      "Confounder",
+    ].includes(node.label);
   }
 
   function overlaps(a, b, pad = 4) {
@@ -596,7 +605,7 @@
       groups: new Set(GROUPS.map((group) => group.id)),
       selectedId: null,
       highlightIds: null,
-      showLabels: true,
+      labelMode: "key",
     };
 
     const root = document.createElement("div");
@@ -621,7 +630,7 @@
         <span class="wl3d-divider"></span>
         <button type="button" class="wl3d-btn" data-action="fit" title="Fit the whole graph">${ICON.fit}</button>
         <button type="button" class="wl3d-btn" data-action="top" title="Look from above">${ICON.top}</button>
-        <button type="button" class="wl3d-btn active" data-action="labels" title="Toggle labels">${ICON.labels}</button>
+        <button type="button" class="wl3d-btn wide" data-action="labels" title="Cycle labels: key, all, off">${ICON.labels}<span class="wl3d-labels-mode">Key</span></button>
         <span class="wl3d-divider"></span>
         <button type="button" class="wl3d-btn" data-action="zoom-in" title="Zoom in">${ICON.plus}</button>
         <button type="button" class="wl3d-btn" data-action="zoom-out" title="Zoom out">${ICON.minus}</button>
@@ -851,12 +860,12 @@
 
     function buildLabels(decorated) {
       labelEntries = decorated
-        .filter((node) => shouldLabel(node))
         .map((node) => {
           const label = document.createElement("div");
           label.className = `wl3d-label${META_LABELS.has(node.label) ? " meta" : ""}`;
           label.textContent = nodeText(node);
           label.dataset.id = node.__id;
+          label.style.opacity = "0";
           labelLayer.appendChild(label);
           return {
             node,
@@ -868,10 +877,17 @@
         .sort((a, b) => nodePriority(a.node) - nodePriority(b.node));
     }
 
+    function labelVisible(node) {
+      if (state.labelMode === "off") return false;
+      if (state.labelMode === "all") return true;
+      return shouldLabel(node);
+    }
+
     function updateLabels() {
       if (!graph) return;
       const rect = root.getBoundingClientRect();
       const placed = [];
+      const pad = state.labelMode === "all" ? 1 : 8;
       const ordered = labelEntries.slice().sort((a, b) => {
         const aSelected = a.node.__id === state.selectedId ? -1 : 0;
         const bSelected = b.node.__id === state.selectedId ? -1 : 0;
@@ -879,7 +895,7 @@
       });
 
       ordered.forEach(({ node, label, w, h }) => {
-        let visible = state.showLabels && visibleNode(node);
+        let visible = labelVisible(node) && visibleNode(node);
         if (visible && state.highlightIds && state.highlightIds.size) {
           visible = state.highlightIds.has(node.__id);
         } else if (visible && state.selectedId) {
@@ -900,14 +916,21 @@
           label.style.opacity = "0";
           return;
         }
-        const box = { x: point.x - w / 2, y: point.y - h * 1.7, w, h };
-        if (placed.some((other) => overlaps(box, other, 8))) {
+        const above = { x: point.x - w / 2, y: point.y - h * 1.7, w, h };
+        const below = { x: point.x - w / 2, y: point.y + h * 0.4, w, h };
+        const fits = [above, below].find(
+          (box) => !placed.some((other) => overlaps(box, other, pad))
+        );
+        if (!fits) {
           label.style.opacity = "0";
           return;
         }
-        placed.push(box);
+        placed.push(fits);
         label.style.opacity = "1";
-        label.style.transform = `translate(-50%,-160%) translate(${point.x}px,${point.y}px)`;
+        label.style.transform =
+          fits === above
+            ? `translate(-50%,-160%) translate(${point.x}px,${point.y}px)`
+            : `translate(-50%,40%) translate(${point.x}px,${point.y}px)`;
       });
     }
 
@@ -1224,11 +1247,22 @@
     bar.querySelector('[data-action="zoom-in"]').addEventListener("click", () => zoomBy(0.78));
     bar.querySelector('[data-action="zoom-out"]').addEventListener("click", () => zoomBy(1.28));
 
-    bar.querySelector('[data-action="labels"]').addEventListener("click", (event) => {
-      state.showLabels = !state.showLabels;
-      event.currentTarget.classList.toggle("active", state.showLabels);
+    const labelModes = ["key", "all", "off"];
+    let labelModeIndex = 0;
+    const labelsButton = bar.querySelector('[data-action="labels"]');
+    const labelsModeLabel = labelsButton.querySelector(".wl3d-labels-mode");
+    function applyLabelMode() {
+      state.labelMode = labelModes[labelModeIndex];
+      labelsButton.classList.toggle("active", state.labelMode !== "off");
+      if (labelsModeLabel) labelsModeLabel.textContent = state.labelMode === "all" ? "All" : state.labelMode === "off" ? "Off" : "Key";
       updateLabels();
+    }
+
+    labelsButton.addEventListener("click", () => {
+      labelModeIndex = (labelModeIndex + 1) % labelModes.length;
+      applyLabelMode();
     });
+    applyLabelMode();
 
     bar.querySelector('[data-action="relate"]').addEventListener("click", () => {
       if (typeof options?.onAction === "function") options.onAction("relate", null);

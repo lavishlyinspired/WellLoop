@@ -36,10 +36,18 @@ TEMPLATE = """<!doctype html>
   html, body { margin: 0; height: 100%; overflow: hidden;
     background: linear-gradient(160deg,#fbf9ff 0%,#f4effa 55%,#eef3ff 100%); }
   #graph { position: fixed; inset: 0; }
+  .wl-back { position: fixed; left: 16px; bottom: 16px; z-index: 20;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 14px; border-radius: 999px; text-decoration: none;
+    background: rgba(255,253,253,.94); border: 1px solid #e7e0f0; color: #4a4458;
+    font: 700 12px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+    box-shadow: 0 12px 30px rgba(68,54,100,.14); backdrop-filter: blur(10px); }
+  .wl-back:hover { color: #5a4bb0; border-color: #cfc0f2; }
 </style>
 </head>
 <body>
 <div id="graph"></div>
+<a class="wl-back" href="../">← Back to WellLoop</a>
 <script>__VENDOR__</script>
 <script>window.__WELLLOOP_GRAPH__ = __DATA__;</script>
 <script>__RENDER__</script>

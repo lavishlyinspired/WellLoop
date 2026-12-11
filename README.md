@@ -69,16 +69,21 @@ change, and stores the result and its evidence path in the graph.
 |---|---|
 | ![3D timeline graph with the node inspector](docs/images/graph-orbit.png) | ![Run page: query the same store in Relate WebAssembly](docs/images/run.png) |
 
-| Zero-install static export |
-|---|
-| ![Static 3D export with no server](docs/images/static-3d.png) |
+| Zero-install static export | PDF experiment report |
+|---|---|
+| ![Static 3D export with no server](docs/images/static-3d.png) | ![PDF report with charts, the phase table and day-by-day evidence](docs/images/report.png) |
 
 The graph, the console and the Run page all read the same committed store. The
-last image is a screenshot of the
-[live 3D export](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html),
-which opens with no install and no server; the
+[3D export](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html)
+opens with no install and no server; the
 [Run page](https://lavishlyinspired.github.io/WellLoop/try/) runs Relate's
 WebAssembly build in the browser.
+
+Every experiment can be downloaded as a **PDF report** with a sleep-onset chart,
+the phase table and day-by-day evidence, plus Markdown, CSV and JSON. The app
+previews the PDF in a modal before you download it, and explains what to do with
+it (share it with a clinician or coach, keep it as a dated record, or open the
+CSV in a spreadsheet).
 
 ## What connects to what
 

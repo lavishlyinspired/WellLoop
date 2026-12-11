@@ -13,14 +13,6 @@
   <body>
     <div class="app sidebar-collapsed">
       <aside class="sidebar">
-        <div class="brand">
-          <div class="logo" aria-hidden="true">W</div>
-          <div>
-            <strong>WellLoop</strong>
-            <small>Personal wellness intelligence</small>
-          </div>
-        </div>
-
         <div class="navlabel">Your space</div>
         <nav class="nav" aria-label="Main">
           <button type="button" data-page="today" class="active">
@@ -85,7 +77,7 @@
           <b>Local by design</b>
           <p>Synthetic data · one Relate file · no cloud</p>
         </div>
-        <a class="side-link" href="/try/" target="_blank" rel="noreferrer">Run queries in your browser →</a>
+        <a class="side-link" href="/try/" target="_blank" rel="noreferrer"><span class="side-link-ico" aria-hidden="true">▶</span><span>Run queries</span></a>
 
         <div class="profile">
           <div class="avatar">D</div>
@@ -98,13 +90,11 @@
 
       <div class="main">
         <header class="top">
-          <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Toggle sidebar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
-          <div class="crumb">
-            <span>Your space</span>
-            <b id="crumb">Today</b>
-          </div>
+          <a class="top-brand" href="#today" data-page="today" aria-label="WellLoop home">
+            <span class="logo small" aria-hidden="true">W</span>
+            <span class="top-brand-text"><b>WellLoop</b><small>Personal wellness intelligence</small></span>
+          </a>
+          <div class="crumb"><b id="crumb">Today</b></div>
           <div class="topright">
             <div class="topdate" id="top-date">Today</div>
             <div class="search">
