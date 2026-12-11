@@ -25,3 +25,7 @@ CREATE INDEX day_date IF NOT EXISTS FOR (n:Day) ON (n.date);
 CREATE INDEX habit_type IF NOT EXISTS FOR (n:HabitEvent) ON (n.type);
 CREATE INDEX experiment_status IF NOT EXISTS FOR (n:Experiment) ON (n.status);
 CREATE FULLTEXT INDEX habit_text IF NOT EXISTS FOR (n:HabitEvent) ON EACH [n.label, n.notes];
+
+// Semantic search: 256-dimension hashed-trigram embedding of label/type/notes.
+CREATE VECTOR INDEX habit_semantic IF NOT EXISTS FOR (n:HabitEvent) ON (n.embedding)
+OPTIONS {indexConfig: {`vector.dimensions`: 256, `vector.similarity_function`: 'cosine'}};

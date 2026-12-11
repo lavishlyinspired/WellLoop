@@ -8,6 +8,7 @@ from pathlib import Path
 import relate
 
 from .store import open_store, reset_store
+from .text_embed import embed_text, habit_text
 
 END_DATE = date(2026, 12, 10)
 DEFAULT_PERSON = "demo-person"
@@ -493,6 +494,9 @@ def generate(person_id: str = DEFAULT_PERSON, days: int = 90, seed: int = 42) ->
                     {"confounder": link["name"], "phaseId": phase["id"]}
                 )
 
+    for habit in habits:
+        habit["embedding"] = embed_text(habit_text(habit))
+
     return Generated(
         person=person,
         days=day_rows,
@@ -600,7 +604,7 @@ def load(conn: relate.Connection, data: Generated, loaded_at: str | None = None)
         MATCH (d:Day {id: row.dayId})
         MERGE (h:HabitEvent {id: row.id})
         SET h.type = row.type, h.label = row.label, h.time = row.time,
-            h.value = row.value, h.notes = row.notes
+            h.value = row.value, h.notes = row.notes, h.embedding = row.embedding
         MERGE (d)-[:HAS_HABIT]->(h)
         MERGE (h)-[:FROM_SOURCE]->(src)
         """,

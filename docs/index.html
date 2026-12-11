@@ -3,10 +3,68 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="refresh" content="0; url=demo/wellloop-3d.html" />
-  <title>WellLoop — 3D experiment graph</title>
+  <title>WellLoop — a personal wellness graph on Relate</title>
+  <style>
+    :root {
+      --ink: #302d3a; --muted: #898493; --line: #eee8f0; --canvas: #f7f5fb;
+      --violet: #6656c9; --sans: Inter, ui-sans-serif, system-ui, sans-serif;
+      --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--ink); font: 15px/1.55 var(--sans);
+      background:
+        radial-gradient(1100px 700px at 12% 8%, #efe9ff, transparent 60%),
+        radial-gradient(900px 600px at 90% 12%, #e6f0ff, transparent 60%),
+        radial-gradient(800px 600px at 55% 110%, #ffe9f1, transparent 60%),
+        var(--canvas);
+    }
+    .page { max-width: 960px; margin: 0 auto; padding: 56px 24px; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; background: #5cc4b0;
+      box-shadow: 0 0 0 5px rgba(92,196,176,.18); display: inline-block; }
+    .eyebrow { font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+      color: #8274c5; font-weight: 800; margin: 26px 0 8px; }
+    h1 { font: 500 42px/1.08 var(--serif); letter-spacing: -0.8px; margin: 0 0 14px; }
+    p.lead { color: var(--muted); max-width: 620px; margin: 0 0 30px; font-size: 15px; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    a.card { display: block; background: #fff; border: 1px solid var(--line);
+      border-radius: 20px; padding: 22px; color: var(--ink); text-decoration: none;
+      box-shadow: 0 18px 50px rgba(68,54,100,.1); transition: transform .16s ease, box-shadow .16s ease; }
+    a.card:hover { transform: translateY(-3px); box-shadow: 0 26px 60px rgba(68,54,100,.14); }
+    a.card h2 { margin: 0 0 6px; font: 600 20px/1.2 var(--serif); }
+    a.card p { margin: 0; color: var(--muted); font-size: 13px; }
+    a.card .tag { display: inline-block; margin-top: 12px; font-size: 10px; font-weight: 700;
+      letter-spacing: .04em; text-transform: uppercase; color: #6859b5; background: #eee8ff;
+      border-radius: 999px; padding: 5px 9px; }
+    .repo { margin-top: 30px; font-size: 13px; color: var(--muted); }
+    .repo a { color: var(--violet); }
+    @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body>
-  <p>Opening the <a href="demo/wellloop-3d.html">WellLoop 3D experiment graph</a>…</p>
+  <div class="page">
+    <div class="eyebrow"><span class="dot"></span> WellLoop</div>
+    <h1>A personal wellness graph on Relate.</h1>
+    <p class="lead">
+      WellLoop connects sleep, habits and energy in one embedded Relate graph,
+      finds a pattern worth testing, runs a small experiment and stores the
+      result with its evidence path.
+    </p>
+    <div class="cards">
+      <a class="card" href="try/">
+        <h2>Query the graph</h2>
+        <p>Run Relate in your browser — WebAssembly, no install — with preset queries and an editable Cypher editor.</p>
+        <span class="tag">Relate WASM</span>
+      </a>
+      <a class="card" href="demo/wellloop-3d.html">
+        <h2>Explore it in 3D</h2>
+        <p>The full experiment timeline as a self-contained 3D graph: orbit, zoom and inspect every node.</p>
+        <span class="tag">3D graph</span>
+      </a>
+    </div>
+    <p class="repo">
+      Source and full app (FastAPI + Relate): <a href="https://github.com/lavishlyinspired/WellLoop">github.com/lavishlyinspired/WellLoop</a>
+    </p>
+  </div>
 </body>
 </html>

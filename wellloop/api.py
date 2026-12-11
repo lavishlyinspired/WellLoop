@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
@@ -10,13 +12,15 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analytics, experiments, relate_queries
+from . import analytics, experiments, importing, relate_queries
 from .config import get_settings
 from .seed import build_demo
 from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
+TRY_DIR = ROOT / "docs" / "try"
+DEMO_DIR = ROOT / "docs" / "demo"
 
 
 @asynccontextmanager
@@ -56,6 +60,20 @@ class CheckInIn(BaseModel):
     status: Literal["done", "skipped", "unknown"]
     adherence: bool | None = None
     notes: str = ""
+
+
+class ImportDayIn(BaseModel):
+    date: str
+    sleep: dict | None = None
+    mood: dict | None = None
+    habits: list[dict] = Field(default_factory=list)
+    activity: list[dict] = Field(default_factory=list)
+
+
+class ImportIn(BaseModel):
+    person: str | None = None
+    displayName: str | None = None
+    days: list[ImportDayIn]
 
 
 def _store() -> Store:
@@ -214,6 +232,25 @@ async def search(q: str, limit: int = 10) -> list[dict]:
     return analytics.search_habits(_store()._conn, q, limit=limit)
 
 
+@app.get("/api/semantic")
+async def semantic(q: str, limit: int = 8) -> list[dict]:
+    return analytics.semantic_search(_store()._conn, q, limit=limit)
+
+
+@app.post("/api/import")
+async def import_data(body: ImportIn) -> dict:
+    try:
+        person_id = body.person or _person()
+        return importing.import_days(
+            _store()._conn,
+            person_id,
+            [day.model_dump() for day in body.days],
+            display_name=body.displayName or "You",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/graph")
 async def graph() -> dict:
     return analytics.graph_payload(_store()._conn)
@@ -241,6 +278,11 @@ async def relate_query_run(query_id: str) -> dict:
         return relate_queries.run_query(_store()._conn, query_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Unknown query") from exc
+
+
+@app.get("/api/relate/path")
+async def relate_path(from_id: str, to_id: str) -> dict:
+    return analytics.shortest_path(_store()._conn, from_id, to_id)
 
 
 @app.get("/api/export/experiment/{experiment_id}.md", response_class=PlainTextResponse)
@@ -274,6 +316,43 @@ async def export_experiment_markdown(experiment_id: str) -> str:
     return "\n".join(lines)
 
 
+@app.get("/api/export/experiment/{experiment_id}.json")
+async def export_experiment_json(experiment_id: str) -> dict:
+    value = analytics.experiment_detail(_store()._conn, experiment_id)
+    if not value:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    return value
+
+
+@app.get("/api/export/experiment/{experiment_id}.csv", response_class=PlainTextResponse)
+async def export_experiment_csv(experiment_id: str) -> str:
+    value = analytics.experiment_detail(_store()._conn, experiment_id)
+    if not value:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    result = value.get("result") or {}
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["field", "value"])
+    writer.writerow(["name", value.get("name")])
+    writer.writerow(["status", value.get("status")])
+    writer.writerow(["behaviour", value.get("behaviour") or ""])
+    writer.writerow(["start_date", value.get("startDate")])
+    writer.writerow(["end_date", value.get("endDate")])
+    for phase, stats in (value.get("phasesDetail") or {}).items():
+        writer.writerow([f"{phase}_n", stats.get("n")])
+        writer.writerow([f"{phase}_mean_onset_min", stats.get("meanOnset")])
+        writer.writerow([f"{phase}_mean_energy", stats.get("meanEnergy")])
+        writer.writerow([f"{phase}_missing_days", stats.get("missingDays")])
+        adherence = stats.get("adherence") or {}
+        for key, count in adherence.items():
+            writer.writerow([f"{phase}_checkins_{key}", count])
+    for key in ("deltaOnsetMin", "ciLow", "ciHigh", "deltaEnergy", "ciEnergyLow", "ciEnergyHigh", "adherenceRate"):
+        writer.writerow([key, result.get(key)])
+    writer.writerow(["confounders", ", ".join(result.get("confounders") or [])])
+    writer.writerow(["summary", result.get("summary") or ""])
+    return out.getvalue()
+
+
 @app.get("/api/export/experiment/{experiment_id}")
 async def export_experiment(experiment_id: str) -> dict:
     value = analytics.experiment_detail(_store()._conn, experiment_id)
@@ -282,4 +361,6 @@ async def export_experiment(experiment_id: str) -> dict:
     return value
 
 
+app.mount("/try", StaticFiles(directory=TRY_DIR, html=True), name="try")
+app.mount("/demo", StaticFiles(directory=DEMO_DIR, html=True), name="demo")
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import random
 import statistics
+import time
 from collections import Counter
 from datetime import datetime
 from typing import Any
 
 import relate
+
+from .text_embed import embed_text
 
 
 def _rows(conn: relate.Connection, query: str, params: dict | None = None) -> list[dict]:
@@ -919,7 +922,8 @@ def graph_payload(conn: relate.Connection, limit_nodes: int = 2500) -> dict:
     by_id = {}
     for node in nodes:
         label = node["labels"][0] if node["labels"] else "Node"
-        props = node["props"] or {}
+        props = dict(node["props"] or {})
+        props.pop("embedding", None)  # keep the 3D payload lean; embeddings are for search only
         by_id[node["id"]] = {
             "id": node["id"],
             "label": label,
@@ -982,3 +986,73 @@ def search_habits(conn: relate.Connection, q: str, limit: int = 10) -> list[dict
             """,
             {"q": q, "limit": limit},
         )
+
+
+def semantic_search(conn: relate.Connection, q: str, limit: int = 8) -> list[dict]:
+    """Nearest habit events by Relate's vector index over label/type/notes."""
+    vector = embed_text(q)
+    candidates = max(limit * 8, 32)
+    try:
+        rows = _rows(
+            conn,
+            """
+            CALL db.index.vector.queryNodes('habit_semantic', $k, $embedding)
+            YIELD node, score
+            RETURN node.id AS id, node.label AS label, node.type AS type,
+                   node.notes AS notes, node.time AS time, score
+            ORDER BY score DESC
+            """,
+            {"k": candidates, "embedding": vector},
+        )
+    except Exception:
+        return search_habits(conn, q, limit=limit)
+    seen: set[tuple[str, str]] = set()
+    unique: list[dict] = []
+    for row in rows:
+        key = (str(row.get("label") or ""), str(row.get("notes") or row.get("type") or ""))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(row)
+        if len(unique) >= limit:
+            break
+    return unique
+
+
+PATH_QUERY = """
+MATCH (a {id: $from}), (b {id: $to})
+MATCH p = shortestPath((a)-[*..8]-(b))
+WHERE none(r IN relationships(p) WHERE type(r) = 'FROM_SOURCE')
+RETURN [n IN nodes(p) | {id: id(n), label: labels(n)[0],
+        name: coalesce(n.name, n.label, n.date, n.id)}] AS nodes,
+       [r IN relationships(p) | {type: type(r), source: id(startNode(r)),
+        target: id(endNode(r))}] AS rels
+LIMIT 1
+"""
+
+
+def shortest_path(conn: relate.Connection, from_id: str, to_id: str) -> dict:
+    """One shortest path between two nodes, for the graph explorer."""
+    started = time.perf_counter()
+    rows = _rows(conn, PATH_QUERY, {"from": from_id, "to": to_id})
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+    if not rows:
+        return {
+            "found": False,
+            "from": from_id,
+            "to": to_id,
+            "ms": elapsed_ms,
+            "nodes": [],
+            "rels": [],
+            "cypher": PATH_QUERY.strip(),
+        }
+    row = rows[0]
+    return {
+        "found": True,
+        "from": from_id,
+        "to": to_id,
+        "ms": elapsed_ms,
+        "nodes": row.get("nodes") or [],
+        "rels": row.get("rels") or [],
+        "cypher": PATH_QUERY.strip(),
+    }

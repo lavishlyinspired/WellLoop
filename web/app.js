@@ -23,6 +23,7 @@
     nodeLookup: new Map(),
     activeQuery: null,
     lastQueryResult: null,
+    graphReturn: null,
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -365,6 +366,10 @@
       button.addEventListener("click", () => showPage(button.dataset.page));
     });
 
+    $("#sidebar-toggle").addEventListener("click", () => {
+      document.querySelector(".app").classList.toggle("sidebar-collapsed");
+    });
+
     $("#checkin-shortcut").addEventListener("click", () => openCheckinModal());
 
     document.addEventListener("click", (event) => {
@@ -429,6 +434,10 @@
     if (!valid.includes(name)) return;
     state.page = name;
     document.body.dataset.page = name;
+    if (name !== "graph") {
+      document.body.classList.remove("graph-overlay");
+      state.graphReturn = null;
+    }
     $$(".page").forEach((page) => page.classList.toggle("active", page.id === `page-${name}`));
     $$("[data-page]").forEach((button) =>
       button.classList.toggle("active", button.dataset.page === name)
@@ -451,6 +460,20 @@
     }
   }
 
+  function openGraphOverlay(returnPage = "relate") {
+    state.graphReturn = returnPage;
+    document.body.classList.add("graph-overlay");
+    showPage("graph");
+    setTimeout(() => state.graphView && state.graphView.fit(), 120);
+  }
+
+  function closeGraphOverlay() {
+    const back = state.graphReturn || "relate";
+    state.graphReturn = null;
+    document.body.classList.remove("graph-overlay");
+    showPage(back);
+  }
+
   function ensureGraph() {
     if (state.graphView) return;
     const root = $("#graph-root");
@@ -470,6 +493,8 @@
           showPage("evidence");
         } else if (action === "evidence-path") {
           highlightEvidencePath(id);
+        } else if (action === "back") {
+          closeGraphOverlay();
         }
       },
     });
@@ -1432,7 +1457,9 @@
         <div class="row mt-12">
           <button class="btn small" id="evaluate" type="button">Evaluate now</button>
           <button class="btn secondary small" id="daily-checkin" type="button">Daily check-in</button>
-          <a class="btn secondary small" id="export-card" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Export card</a>
+          <a class="btn secondary small" id="export-card" href="/api/export/experiment/${encodeURIComponent(detail.id)}.md" target="_blank" rel="noreferrer">Export MD</a>
+          <a class="btn secondary small" href="/api/export/experiment/${encodeURIComponent(detail.id)}.json" download>JSON</a>
+          <a class="btn secondary small" href="/api/export/experiment/${encodeURIComponent(detail.id)}.csv" download>CSV</a>
           <button class="btn secondary small" id="focus-experiment" type="button">Focus in graph</button>
         </div>
         <p class="error" id="evaluate-error"></p>
@@ -1538,6 +1565,256 @@
 
   /* ---------------- relate ---------------- */
 
+  function schemaMapHtml(labels) {
+    const counts = Object.fromEntries((labels || []).map((row) => [row.label, row.count]));
+    const column = (title, names) =>
+      `<div class="schema-col"><h4>${esc(title)}</h4>${names
+        .map(
+          (name) =>
+            `<button type="button" class="schema-chip" data-schema-label="${esc(name)}"><span>${esc(
+              name
+            )}</span><b>${counts[name] ?? 0}</b></button>`
+        )
+        .join("")}</div>`;
+    const edges = [
+      ["Person", "HAS_DAY", "Day"],
+      ["Day", "HAS_SLEEP", "SleepSession"],
+      ["Day", "HAS_HABIT", "HabitEvent"],
+      ["Day", "HAS_MOOD", "MoodEntry"],
+      ["CheckIn", "FOR_DAY", "Day"],
+      ["Day", "NEXT_DAY", "Day"],
+      ["Experiment", "HAS_PHASE", "ExperimentPhase"],
+      ["ExperimentPhase", "INCLUDES_DAY", "Day"],
+      ["Experiment", "HAS_RESULT", "ExperimentResult"],
+      ["ExperimentResult", "DERIVED_FROM", "EvidenceWindow"],
+      ["EvidenceWindow", "CONTAINS", "Day"],
+      ["Insight", "SUPPORTED_BY", "EvidenceWindow"],
+      ["Experiment", "TESTS", "Hypothesis"],
+      ["Insight", "GENERATED_FROM", "Hypothesis"],
+      ["Confounder", "AFFECTS", "ExperimentPhase"],
+    ];
+    return `<div class="schema-map">
+        ${column("Daily context", ["Person", "Day", "SleepSession", "HabitEvent", "MoodEntry", "ActivitySession", "CheckIn", "CoverageWindow"])}
+        ${column("Experiment", ["Experiment", "ExperimentPhase", "AnalysisPlan", "ExperimentResult"])}
+        ${column("Evidence", ["Insight", "Hypothesis", "EvidenceWindow", "Confounder", "DataSource"])}
+      </div>
+      <div class="schema-edges">${edges
+        .map(
+          ([from, type, to]) =>
+            `<span class="schema-edge"><b>${esc(from)}</b><i>${esc(type)}</i><b>${esc(to)}</b></span>`
+        )
+        .join("")}</div>`;
+  }
+
+  function highlightLabel(label) {
+    const ids = (state.graph?.nodes || []).filter((node) => node.label === label).map((node) => String(node.id));
+    if (!ids.length) {
+      toast(`No ${label} nodes in this graph.`);
+      return;
+    }
+    openGraphOverlay("relate");
+    ensureGraph();
+    setTimeout(() => {
+      if (!state.graphView) return;
+      state.graphView.highlight(ids);
+      toast(`${label}: ${ids.length} nodes highlighted`);
+    }, 140);
+  }
+
+  function openPrivacyModal() {
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Boundary</div><h3 id="modal-title">Privacy &amp; limits</h3><p>What this demo is, and what it is not.</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <ul class="modal-list">
+        <li><b>Single file.</b> One <code>.rl</code> store; there is no server to deploy and no cloud account.</li>
+        <li><b>Synthetic.</b> The demo store contains no real person. Judges can inspect every node.</li>
+        <li><b>No auth or encryption.</b> Relate is embedded and single-process. Wellness data deserves protection; this demo does not claim it.</li>
+        <li><b>Not medical.</b> Associations and experiment results are self-observation, not diagnosis or treatment.</li>
+        <li><b>Read-only AI.</b> The MCP surface can read the graph and cannot write to it.</li>
+      </ul>
+      <div class="modal-actions"><button class="btn" data-close>Got it</button></div>`);
+  }
+
+  function pathNodeLabel(node) {
+    const props = node.props || {};
+    if (node.label === "Day") return `Day · ${props.date || ""}`;
+    if (node.label === "HabitEvent") return `Habit · ${props.label || props.type || ""} · ${props.time || ""}`;
+    if (node.label === "SleepSession") return `Sleep · ${props.onsetTime || ""}`;
+    if (node.label === "MoodEntry") return `Mood · energy ${props.energy ?? ""}`;
+    return `${node.label} · ${props.name || props.id || node.id}`;
+  }
+
+  function bindPathExplorer() {
+    const from = $("#path-from");
+    const to = $("#path-to");
+    if (!from || !to) return;
+    const wanted = [
+      "Person",
+      "Day",
+      "HabitEvent",
+      "SleepSession",
+      "MoodEntry",
+      "Experiment",
+      "ExperimentPhase",
+      "ExperimentResult",
+      "Insight",
+      "EvidenceWindow",
+      "Hypothesis",
+    ];
+    const nodes = (state.graph?.nodes || []).filter(
+      (node) => wanted.includes(node.label) && node.props && node.props.id
+    );
+    const groups = new Map();
+    nodes.forEach((node) => {
+      if (!groups.has(node.label)) groups.set(node.label, []);
+      groups.get(node.label).push(node);
+    });
+    const options = Array.from(groups.entries())
+      .map(
+        ([label, list]) =>
+          `<optgroup label="${esc(label)}">${list
+            .map((node) => `<option value="${esc(node.props.id)}">${esc(pathNodeLabel(node))}</option>`)
+            .join("")}</optgroup>`
+      )
+      .join("");
+    from.innerHTML = options;
+    to.innerHTML = options;
+    from.value = nodes.some((node) => node.props.id === "exp-caffeine-2pm")
+      ? "exp-caffeine-2pm"
+      : from.options[0]?.value || "";
+    to.value = nodes.some((node) => node.props.id === "insight-caffeine-sleep-energy")
+      ? "insight-caffeine-sleep-energy"
+      : to.options[to.options.length - 1]?.value || "";
+
+    $("#path-run").addEventListener("click", async () => {
+      const result = $("#path-result");
+      const a = from.value;
+      const b = to.value;
+      if (!a || !b) return;
+      result.innerHTML = `<p class="note">Finding a path…</p>`;
+      try {
+        const data = await api(
+          `/api/relate/path?from_id=${encodeURIComponent(a)}&to_id=${encodeURIComponent(b)}`
+        );
+        if (!data.found || !(data.nodes || []).length) {
+          result.innerHTML = `<p class="note">No path found between those nodes.</p>`;
+          return;
+        }
+        result.innerHTML = `<div class="path-chips">${data.nodes
+          .map(
+            (node, index) =>
+              `${index ? '<span class="path-arrow">→</span>' : ""}<span class="path-chip"><b>${esc(
+                node.label
+              )}</b>${esc(String(node.name ?? "").slice(0, 30))}</span>`
+          )
+          .join("")}</div>
+          <p class="note mt-8">${data.rels.length} hops · ${data.ms} ms · ${esc(
+            (data.rels || []).map((rel) => rel.type).join(" → ")
+          )}</p>`;
+        const ids = data.nodes.map((node) => String(node.id));
+        openGraphOverlay("relate");
+        ensureGraph();
+        setTimeout(() => {
+          if (!state.graphView) return;
+          state.graphView.highlight(ids);
+          state.graphView.select(ids[0]);
+          toast(`${ids.length} nodes in the path`);
+        }, 140);
+      } catch (error) {
+        result.innerHTML = `<p class="error">${esc(error.message)}</p>`;
+      }
+    });
+  }
+
+  function bindSemanticSearch() {
+    const form = $("#semantic-form");
+    const input = $("#semantic-q");
+    const results = $("#semantic-results");
+    if (!form || !input || !results) return;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+      results.innerHTML = `<p class="note">Searching…</p>`;
+      try {
+        const rows = await api(`/api/semantic?q=${encodeURIComponent(query)}&limit=6`);
+        if (!rows.length) {
+          results.innerHTML = `<p class="note">No close matches.</p>`;
+          return;
+        }
+        results.innerHTML = `<div class="semantic-list">${rows
+          .map((row) => {
+            const nodeId = state.nodeLookup.get(String(row.id)) || "";
+            return `<button type="button" class="semantic-item" data-semantic-id="${esc(nodeId)}">
+              <span class="semantic-label">${esc(row.label || "HabitEvent")}</span>
+              <span class="semantic-meta">${esc(
+                [row.notes, row.time].filter(Boolean).join(" · ") || row.type || ""
+              )}</span>
+              <b>${Number(row.score).toFixed(2)}</b>
+            </button>`;
+          })
+          .join("")}</div><p class="note mt-8">Cosine similarity from Relate's <code>habit_semantic</code> vector index.</p>`;
+        $$("[data-semantic-id]", results).forEach((button) => {
+          if (!button.dataset.semanticId) return;
+          button.addEventListener("click", () => {
+            const ids = expandWithNeighbors([button.dataset.semanticId]);
+            openGraphOverlay("relate");
+            ensureGraph();
+            setTimeout(() => {
+              if (!state.graphView) return;
+              state.graphView.highlight(ids);
+              state.graphView.select(button.dataset.semanticId);
+              toast(`${ids.length} nodes highlighted`);
+            }, 140);
+          });
+        });
+      } catch (error) {
+        results.innerHTML = `<p class="error">${esc(error.message)}</p>`;
+      }
+    });
+  }
+
+  function openImportModal() {
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Import</div><h3 id="modal-title">Bring your own days</h3><p>Merge sleep, mood, habits and activity into the same graph.</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <p class="modal-copy">Choose a JSON file that matches the <a href="/import-template.json" download>template</a>.</p>
+      <div class="field" style="margin-bottom:14px"><label>JSON file</label><input type="file" id="import-file" accept="application/json,.json" /></div>
+      <div class="modal-note">This writes to the current <code>${esc(dbLabel(state.health?.db || "examples/demo.rl"))}</code> store. The demo data stays; your days join the same timeline.</div>
+      <div class="modal-actions"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="import-run" disabled>Import</button></div>
+      <p class="error" id="import-error"></p>`);
+    const file = $("#import-file");
+    const run = $("#import-run");
+    if (!file || !run) return;
+    file.addEventListener("change", () => {
+      run.disabled = !file.files.length;
+    });
+    run.addEventListener("click", async () => {
+      const chosen = file.files[0];
+      if (!chosen) return;
+      try {
+        const payload = JSON.parse(await chosen.text());
+        run.disabled = true;
+        run.textContent = "Importing…";
+        const result = await api("/api/import", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        closeModal();
+        toast(`Imported ${result.imported} days`);
+        await loadData();
+      } catch (error) {
+        $("#import-error").textContent = error.message;
+        run.disabled = false;
+        run.textContent = "Import";
+      }
+    });
+  }
+
   function renderRelate() {
     const root = $("#page-relate");
     const labels = state.schema || [];
@@ -1587,6 +1864,9 @@
         </div>
         <div class="head-actions">
           <span class="pill derived">Relate ${esc(state.health?.relate || "")}</span>
+          <button class="btn secondary" type="button" id="import-data-cta">Import data</button>
+          <a class="btn secondary" href="/try/" target="_blank" rel="noreferrer">Try in browser →</a>
+          <a class="btn secondary" href="/demo/wellloop-3d.html" target="_blank" rel="noreferrer">3D export ↗</a>
           <button class="btn" type="button" data-go="graph">Open the graph →</button>
         </div>
       </div>
@@ -1600,22 +1880,6 @@
       </div>
 
       <div class="relate-layout">
-        <div class="card schema-card">
-          <div class="cardhead"><div><h3>Schema</h3><p>The shape of the store</p></div><span class="badge teal">${labels.length} labels</span></div>
-          <div class="seg" id="schema-tabs">
-            <button type="button" class="on" data-tab="labels">Labels</button>
-            <button type="button" data-tab="rels">Relationships</button>
-            <button type="button" data-tab="props">Properties</button>
-          </div>
-          <div id="schema-body" class="schema-body">${schemaFor("labels")}</div>
-          <div class="schema-rule">
-            <div class="eyebrow">Temporal rule</div>
-            <p>A sleep session belongs to the <b>wake-up day</b>, so caffeine today → sleep tonight → energy tomorrow is a real path.</p>
-            <code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code>
-            <p class="mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code></p>
-          </div>
-        </div>
-
         <div class="card console-card">
           <div class="console-head">
             <div>
@@ -1639,6 +1903,65 @@
               <div id="relate-table" class="query-table"></div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="card path-explorer-card">
+        <div class="cardhead"><div><h3>What connects these two?</h3><p>A shortest path, highlighted in the graph</p></div><span class="pill">shortestPath</span></div>
+        <div class="path-form">
+          <div class="field"><label>From</label><select id="path-from"></select></div>
+          <div class="field"><label>To</label><select id="path-to"></select></div>
+          <button class="btn small" id="path-run" type="button">Find path →</button>
+        </div>
+        <div id="path-result" class="path-result"><p class="note">Pick two nodes to see how they are connected.</p></div>
+      </div>
+
+      <div class="card semantic-card">
+        <div class="cardhead"><div><h3>Semantic search</h3><p>Vector index over habit text · find events by meaning</p></div><span class="pill derived">VECTOR INDEX</span></div>
+        <form class="semantic-form" id="semantic-form">
+          <input id="semantic-q" placeholder="Try “coffee”, “walk” or “screen”" autocomplete="off" />
+          <button class="btn small" type="submit">Search →</button>
+        </form>
+        <div id="semantic-results" class="semantic-results"><p class="note">Nearest habit events by cosine similarity.</p></div>
+      </div>
+
+      <div class="relate-lower">
+        <div class="card schema-map-card">
+          <div class="cardhead"><div><h3>Schema map</h3><p>Click a label to highlight every node with it</p></div><span class="badge">${labels.length} labels</span></div>
+          ${schemaMapHtml(labels)}
+          <details class="schema-details">
+            <summary class="eyebrow">Labels · relationships · properties</summary>
+            <div class="seg" id="schema-tabs">
+              <button type="button" class="on" data-tab="labels">Labels</button>
+              <button type="button" data-tab="rels">Relationships</button>
+              <button type="button" data-tab="props">Properties</button>
+            </div>
+            <div id="schema-body" class="schema-body">${schemaFor("labels")}</div>
+            <div class="schema-rule">
+              <div class="eyebrow">Temporal rule</div>
+              <p>A sleep session belongs to the <b>wake-up day</b>, so caffeine today → sleep tonight → energy tomorrow is a real path.</p>
+              <code>(:Day)-[:NEXT_DAY]-&gt;(:Day)</code>
+              <p class="mt-8">Evidence is a path too: <code>(:Insight)-[:SUPPORTED_BY]-&gt;(:EvidenceWindow)-[:CONTAINS]-&gt;(:Day)</code></p>
+            </div>
+          </details>
+        </div>
+
+        <div class="card mcp-card">
+          <div class="cardhead"><div><h3>Read-only MCP</h3><p>An AI can read, never rewrite</p></div><span class="pill derived">stdio</span></div>
+          <p class="note">Relate serves the same file read-only, plus the product tools in <code>wellloop/mcp/server.py</code>.</p>
+          <pre class="mcp-cmd">relate serve --mcp stdio --database examples/demo.rl --read-only</pre>
+          <div class="mcp-tools"><code>get_daily_context</code><code>get_pattern</code><code>explain_insight</code><code>list_experiments</code><code>get_experiment</code><code>what_to_test_next</code></div>
+        </div>
+
+        <div class="card privacy-card">
+          <div class="cardhead"><div><h3>Privacy &amp; limits</h3><p>What this demo is, and is not</p></div><span class="pill">local</span></div>
+          <ul class="limit-list">
+            <li><b>Single file.</b> One <code>.rl</code> store, no cloud.</li>
+            <li><b>Synthetic.</b> No real person in the demo.</li>
+            <li><b>No auth or encryption.</b> Relate is embedded; the file stays local.</li>
+            <li><b>Wellness, not diagnosis.</b> Associations are not causal claims.</li>
+          </ul>
+          <button class="btn secondary small mt-12" type="button" id="privacy-details">Read the full boundary →</button>
         </div>
       </div>`;
 
@@ -1668,6 +1991,16 @@
     renderQueryList();
     bindGo(root);
 
+    $$("[data-schema-label]").forEach((button) => {
+      button.addEventListener("click", () => highlightLabel(button.dataset.schemaLabel));
+    });
+    const privacy = $("#privacy-details");
+    if (privacy) privacy.addEventListener("click", openPrivacyModal);
+    const importCta = $("#import-data-cta");
+    if (importCta) importCta.addEventListener("click", openImportModal);
+    bindPathExplorer();
+    bindSemanticSearch();
+
     const highlight = $("#highlight-query");
     if (highlight) {
       highlight.addEventListener("click", () => {
@@ -1676,7 +2009,7 @@
           toast("This query returns no node ids to highlight.");
           return;
         }
-        showPage("graph");
+        openGraphOverlay("relate");
         ensureGraph();
         setTimeout(() => {
           if (!state.graphView) return;
@@ -1784,7 +2117,7 @@
         tr.addEventListener("click", () => {
           const ids = expandWithNeighbors(rowIds[Number(tr.dataset.row)]);
           if (!ids.length) return;
-          showPage("graph");
+          openGraphOverlay("relate");
           ensureGraph();
           setTimeout(() => {
             if (!state.graphView) return;

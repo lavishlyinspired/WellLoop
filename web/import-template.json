@@ -1,0 +1,17 @@
+{
+  "person": "demo-person",
+  "displayName": "You",
+  "days": [
+    {
+      "date": "2026-12-11",
+      "sleep": { "onsetTime": "23:15", "durationMin": 405, "quality": 7 },
+      "mood": { "energy": 6, "mood": 6, "stress": 5 },
+      "habits": [
+        { "type": "afternoon_caffeine", "label": "Coffee", "time": "14:30", "notes": "one espresso" }
+      ],
+      "activity": [
+        { "type": "run", "durationMin": 30, "intensity": "moderate", "startAt": "20:00" }
+      ]
+    }
+  ]
+}

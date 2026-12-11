@@ -40,22 +40,22 @@
   };
 
   const NODE_SIZE = {
-    Person: 30,
-    Experiment: 22,
-    ExperimentPhase: 14,
-    AnalysisPlan: 12,
-    ExperimentResult: 20,
-    EvidenceWindow: 16,
-    Insight: 18,
-    Hypothesis: 16,
-    Day: 12,
-    SleepSession: 9,
-    MoodEntry: 9,
-    HabitEvent: 7,
-    ActivitySession: 8,
-    CheckIn: 6,
-    Confounder: 14,
-    CoverageWindow: 5,
+    Person: 34,
+    Experiment: 26,
+    ExperimentPhase: 16,
+    AnalysisPlan: 13,
+    ExperimentResult: 23,
+    EvidenceWindow: 18,
+    Insight: 21,
+    Hypothesis: 18,
+    Day: 14,
+    SleepSession: 10,
+    MoodEntry: 10,
+    HabitEvent: 8,
+    ActivitySession: 9,
+    CheckIn: 7,
+    Confounder: 16,
+    CoverageWindow: 6,
   };
 
   const LINK_STYLE = {
@@ -112,6 +112,35 @@
     HAS_EXPERIMENT: 16,
     HAS_HYPOTHESIS: 16,
     RELATES_TO: 22,
+  };
+
+  // Prioritise the meaningful edges in the inspector before high-volume structural ones.
+  const REL_ORDER = {
+    HAS_RESULT: 1,
+    TESTS: 2,
+    GENERATED_FROM: 3,
+    DERIVED_FROM: 4,
+    SUPPORTED_BY: 5,
+    RELATES_TO: 6,
+    EVALUATES: 7,
+    OCCURS_ON: 8,
+    AFFECTS: 9,
+    HAS_PHASE: 10,
+    HAS_INSIGHT: 11,
+    HAS_EXPERIMENT: 12,
+    HAS_HYPOTHESIS: 13,
+    HAS_ANALYSIS_PLAN: 14,
+    COVERS: 20,
+    NEXT_DAY: 21,
+    HAS_SLEEP: 22,
+    HAS_HABIT: 22,
+    HAS_MOOD: 22,
+    HAS_ACTIVITY: 22,
+    INCLUDES_DAY: 30,
+    FOR_DAY: 31,
+    FOR_EXPERIMENT: 32,
+    HAS_DAY: 33,
+    CONTAINS: 34,
   };
 
   const TIMELINE_HIDDEN_LINKS = new Set([
@@ -182,6 +211,7 @@
     chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>',
     help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1 1-1.1 1.7v.4"/><path d="M12 17.2h.01"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>',
   };
 
   const META_LABELS = new Set([
@@ -231,6 +261,8 @@
   .wl3d-btn.active { color:#fff; background:linear-gradient(120deg,#7668dc,#5d69ee);
     box-shadow: 0 6px 16px rgba(102,86,201,.30); }
   .wl3d-btn.wide { width:auto; padding:0 12px; font:600 12px/1 Inter,system-ui,sans-serif; gap:6px; grid-auto-flow:column; }
+  .wl3d-btn[data-action="back"] { display:none; }
+  body.graph-overlay .wl3d-btn[data-action="back"] { display:grid; }
   .wl3d-divider { width:1px; height:20px; background:#ece6f1; margin:0 3px; }
 
   /* collapsible layers dock */
@@ -261,13 +293,13 @@
 
   /* labels */
   .wl3d-label { position:absolute; left:0; top:0; z-index:3; pointer-events:none;
-    padding:4px 9px; border-radius:8px; background:rgba(255,253,253,.94);
-    border:1px solid #e7e0f0; color:#4a4458;
-    font:600 12.5px/1.2 Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing:.01em;
+    padding:5px 10px; border-radius:8px; background:rgba(255,253,253,.95);
+    border:1px solid #e7e0f0; color:#423c50;
+    font:600 13.5px/1.2 Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing:.01em;
     white-space:nowrap; transform:translate(-50%,-160%); transition:opacity .2s ease;
     backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(68,54,100,.10); }
-  .wl3d-label.meta { color:#4a3f86; border-color:#cdbdf2; background:rgba(240,235,255,.96);
-    box-shadow: 0 5px 16px rgba(102,86,201,.18); }
+  .wl3d-label.meta { color:#413a7a; border-color:#cdbdf2; background:rgba(240,235,255,.97);
+    font-weight:700; box-shadow: 0 5px 16px rgba(102,86,201,.20); }
   .wl3d-label.dim { opacity:.16; }
 
   /* native hover tooltip */
@@ -284,50 +316,64 @@
   .float-tooltip-kap > div { background: transparent !important; color: #302d3a !important; }
   .scene-tooltip > div { background: transparent !important; color: #302d3a !important; }
 
-  /* contextual node popover */
-  .wl3d-pop { position:absolute; z-index:9; width:334px; max-height:min(66vh,540px); overflow:hidden;
-    display:flex; flex-direction:column; background:rgba(255,253,253,.98);
-    border:1px solid #e7e0f0; border-radius:18px; backdrop-filter: blur(18px);
-    box-shadow: 0 26px 70px rgba(68,54,100,.24); }
+  /* docked node inspector */
+  .wl3d-pop { position:absolute; top:78px; right:16px; bottom:16px; z-index:9; width:352px;
+    display:flex; flex-direction:column; overflow:hidden; background:rgba(255,253,253,.97);
+    border:1px solid #e7e0f0; border-radius:20px; backdrop-filter: blur(18px);
+    box-shadow: 0 22px 64px rgba(68,54,100,.20);
+    animation: wl3d-pop-in .26s cubic-bezier(.4,0,.2,1); }
+  @keyframes wl3d-pop-in { from { opacity:0; transform: translateX(18px); } to { opacity:1; transform:none; } }
   .wl3d-pop[hidden] { display:none; }
-  .wl3d-pop-head { display:flex; align-items:flex-start; gap:10px; padding:15px 46px 10px 16px; }
-  .wl3d-pop-dot { width:12px; height:12px; border-radius:50%; margin-top:5px; flex:none;
+  .wl3d-pop-head { position:relative; display:flex; align-items:flex-start; gap:11px;
+    padding:18px 50px 13px 18px; border-bottom:1px solid #f0eaf7; }
+  .wl3d-pop-dot { width:13px; height:13px; border-radius:50%; margin-top:5px; flex:none;
     box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
   .wl3d-pop-kicker { font:800 9.5px/1 Inter,system-ui,sans-serif; letter-spacing:.16em;
     text-transform:uppercase; color:#8274c5; }
-  .wl3d-pop-title { margin:4px 0 0; font:500 19px/1.2 Georgia,"Times New Roman",serif;
+  .wl3d-pop-title { margin:5px 0 0; font:600 21px/1.2 Georgia,"Times New Roman",serif;
     color:#302d3a; letter-spacing:-.01em; }
-  .wl3d-pop-sub { margin:3px 0 0; font-size:11.5px; line-height:1.4; color:#898493; }
-  .wl3d-pop-close { position:absolute; top:11px; right:11px; appearance:none; border:1px solid #e7e0f0;
-    background:#f6f2fb; color:#8a8398; width:28px; height:28px; border-radius:9px;
-    cursor:pointer; font-size:17px; line-height:1; display:grid; place-items:center; }
+  .wl3d-pop-sub { margin:4px 0 0; font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:#a49db1; word-break:break-all; }
+  .wl3d-pop-close { position:absolute; top:13px; right:13px; appearance:none; border:1px solid #e7e0f0;
+    background:#f6f2fb; color:#8a8398; width:29px; height:29px; border-radius:9px;
+    cursor:pointer; font-size:18px; line-height:1; display:grid; place-items:center; }
   .wl3d-pop-close:hover { color:#302d3a; background:#ece6f1; }
-  .wl3d-pop-scroll { overflow:auto; min-height:0; }
-  .wl3d-pop-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:2px 16px 12px; }
-  .wl3d-stat { background:#faf8fe; border:1px solid #f0eaf7; border-radius:11px; padding:8px 10px; }
+  .wl3d-pop-scroll { overflow:auto; min-height:0; flex:1; }
+  .wl3d-pop-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:14px 16px 14px; }
+  .wl3d-stat { background:#faf8fe; border:1px solid #f0eaf7; border-radius:12px; padding:9px 11px; }
   .wl3d-stat span { display:block; font-size:10px; letter-spacing:.04em; text-transform:uppercase; color:#a49db1; }
-  .wl3d-stat b { display:block; margin-top:3px; font:600 15px/1.1 Georgia,serif; color:#302d3a; }
-  .wl3d-pop-section { padding:0 16px 10px; }
-  .wl3d-pop-section h4 { margin:6px 0 7px; font:800 9.5px/1 Inter,system-ui,sans-serif;
-    letter-spacing:.16em; text-transform:uppercase; color:#8274c5; }
-  .wl3d-pop-note { margin:0 0 8px; font-size:12px; line-height:1.5; color:#5f596e; }
-  .wl3d-pop-row { display:flex; justify-content:space-between; gap:12px; padding:5px 0;
-    border-bottom:1px solid #f4f0f9; font-size:12px; color:#5f596e; }
-  .wl3d-pop-row:last-child { border-bottom:0; }
-  .wl3d-pop-row span { color:#9a93a8; }
-  .wl3d-pop-row b { font-weight:600; color:#453f52; text-align:right; word-break:break-word; }
-  .wl3d-pop-rels { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+  .wl3d-stat b { display:block; margin-top:3px; font:600 16px/1.1 Georgia,serif; color:#302d3a; }
+  .wl3d-pop-section { padding:0 16px 14px; }
+  .wl3d-pop-section h4 { margin:2px 0 9px; font:800 9.5px/1 Inter,system-ui,sans-serif;
+    letter-spacing:.16em; text-transform:uppercase; color:#8274c5;
+    display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .wl3d-pop-section h4 em { font:700 10px/1 Inter,system-ui,sans-serif; letter-spacing:0;
+    text-transform:none; color:#a49db1; }
+  .wl3d-pop-note { margin:0 0 8px; font-size:12.5px; line-height:1.55; color:#5f596e; }
+  .wl3d-pop-rels { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
   .wl3d-pop-rels button { appearance:none; width:100%; text-align:left; cursor:pointer;
-    border:1px solid #ece6f1; background:#faf8fe; color:#5f596e; border-radius:9px;
-    padding:7px 9px; font:500 11.5px/1.4 Inter,system-ui,sans-serif; }
-  .wl3d-pop-rels button:hover { border-color:#cfc0f2; background:#f1ecfd; color:#453f52; }
-  .wl3d-pop-rels .dir { color:#a49db1; margin-right:5px; }
+    display:grid; grid-template-columns:16px minmax(0,1fr); align-items:start; gap:8px;
+    border:1px solid #ece6f1; background:#faf8fe; color:#5f596e; border-radius:10px;
+    padding:8px 10px; font:500 12px/1.45 Inter,system-ui,sans-serif;
+    transition: border-color .14s ease, background .14s ease, transform .14s ease; }
+  .wl3d-pop-rels button:hover { border-color:#cfc0f2; background:#f1ecfd; color:#453f52; transform:translateX(2px); }
+  .wl3d-pop-rels .dir { color:#a49db1; font-size:13px; line-height:1.3; text-align:center; }
+  .wl3d-pop-rels .body { min-width:0; }
   .wl3d-pop-rels .type { color:#6859b5; font-weight:700; }
-  .wl3d-pop-rels .who { color:#8a8398; }
-  .wl3d-pop-actions { display:flex; gap:8px; padding:11px 16px 14px; border-top:1px solid #f0eaf7;
+  .wl3d-pop-rels .who { display:block; color:#8a8398; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .wl3d-pop-rels .more { width:100%; margin-top:2px; border:0; background:none; color:#8274c5;
+    font:700 11.5px/1 Inter,system-ui,sans-serif; cursor:pointer; padding:6px 0; text-align:left; }
+  .wl3d-pop-rels .more:hover { color:#5a47c4; }
+  .wl3d-rel-group + .wl3d-rel-group { margin-top:13px; }
+  .wl3d-rel-type { display:flex; align-items:center; gap:6px; margin:0 0 6px;
+    font:700 11px/1 Inter,system-ui,sans-serif; color:#6859b5; }
+  .wl3d-rel-type span { color:#a49db1; }
+  .wl3d-rel-type em { margin-left:auto; font:700 10px/1 Inter,system-ui,sans-serif; font-style:normal;
+    color:#a49db1; background:#f3effc; border-radius:999px; padding:2px 7px; }
+  .wl3d-pop-actions { display:flex; gap:8px; padding:12px 16px 15px; border-top:1px solid #f0eaf7;
     background:rgba(255,253,253,.98); flex-wrap:wrap; }
-  .wl3d-pop-actions button { appearance:none; cursor:pointer; flex:1; border-radius:10px;
-    padding:9px 10px; font:700 12px/1 Inter,system-ui,sans-serif; border:1px solid #e7e0f0;
+  .wl3d-pop-actions button { appearance:none; cursor:pointer; flex:1; min-width:88px; border-radius:10px;
+    padding:10px 12px; font:700 12px/1 Inter,system-ui,sans-serif; border:1px solid #e7e0f0;
     background:#f6f2fb; color:#5f596e; }
   .wl3d-pop-actions button:hover { background:#ece6f1; color:#302d3a; }
   .wl3d-pop-actions .primary { border-color:#cfc0f2; color:#fff;
@@ -349,7 +395,9 @@
     .wl3d-btn { width:34px; height:34px; }
     .wl3d-btn.wide { padding:0 10px; }
     .wl3d-dock { top:62px; left:10px; width:190px; }
-    .wl3d-pop { width:min(92vw, 340px); }
+    .wl3d-pop { top:auto; left:10px; right:10px; bottom:10px; width:auto; max-height:56vh;
+      border-radius:20px; animation:wl3d-sheet-in .26s cubic-bezier(.4,0,.2,1); }
+    @keyframes wl3d-sheet-in { from { opacity:0; transform: translateY(24px); } to { opacity:1; transform:none; } }
     .wl3d-hint { display:none; }
   }
   `;
@@ -397,10 +445,10 @@
     const props = node.props || {};
     const label = node.label;
     const hasDay = Number.isInteger(node.dayIndex);
-    const x = hasDay ? (node.dayIndex - context.center) * 20 : 0;
+    const x = hasDay ? (node.dayIndex - context.center) * 26 : 0;
     const phase = node.phase || props.phase;
     const z = phaseZ(phase);
-    const sway = hasDay ? Math.sin(node.dayIndex / 9) * 38 : 0;
+    const sway = hasDay ? Math.sin(node.dayIndex / 9) * 46 : 0;
 
     if (META_LABELS.has(label)) {
       const baseY = 540;
@@ -455,7 +503,12 @@
     if (label === "MoodEntry") return props.energy != null ? `energy ${props.energy}` : "mood";
     if (label === "HabitEvent") return props.label || props.type || "habit";
     if (label === "ActivitySession") return props.type ? `${props.type} session` : "activity";
-    if (label === "CheckIn") return props.status || "check-in";
+    if (label === "CheckIn") {
+      const raw = props.recordedAt || props.id || "";
+      const stamp = String(raw).slice(0, 10).slice(5);
+      const status = props.adherence === false ? "missed" : props.status || "check-in";
+      return stamp ? `${stamp} · ${status}` : status;
+    }
     if (label === "CoverageWindow") return `${props.metric || "metric"} · ${String(props.state || "").replaceAll("_", " ")}`;
     if (label === "AnalysisPlan") return "analysis plan";
     return label;
@@ -562,6 +615,7 @@
         <span class="wl3d-counts">${nodes.length} nodes · ${links.length} links · ${relateVersion}</span>
       </div>
       <div class="wl3d-actions">
+        <button type="button" class="wl3d-btn" data-action="back" title="Back">${ICON.back}</button>
         <button type="button" class="wl3d-btn" data-action="help" title="How to explore">${ICON.help}</button>
         <button type="button" class="wl3d-btn" data-action="layers" title="Show layers">${ICON.layers}</button>
         <span class="wl3d-divider"></span>
@@ -576,7 +630,7 @@
       </div>`;
     root.appendChild(bar);
     if (typeof options?.onAction !== "function") {
-      ["help", "relate"].forEach((action) => {
+      ["help", "relate", "back"].forEach((action) => {
         const button = bar.querySelector(`[data-action="${action}"]`);
         if (button) button.style.display = "none";
       });
@@ -749,9 +803,9 @@
       graph = ForceGraph3D({ controlType: "orbit" })(canvasHost)
         .backgroundColor("rgba(0,0,0,0)")
         .showNavInfo(false)
-        .nodeRelSize(11)
-        .nodeOpacity(0.96)
-        .nodeResolution(12)
+        .nodeRelSize(13)
+        .nodeOpacity(0.97)
+        .nodeResolution(14)
         .nodeVal((node) => NODE_SIZE[node.label] || 5)
         .nodeColor(nodeColor)
         .nodeLabel(tooltip)
@@ -863,14 +917,15 @@
       refreshColors();
       if (state.selectedId) {
         const node = byId.get(state.selectedId);
+        if (popNodeId !== node.__id) {
+          popNodeId = node.__id;
+          relExpanded = new Set();
+        }
         renderPopover(node);
         popover.hidden = false;
-        placePopover(node);
-        requestAnimationFrame(() => {
-          if (state.selectedId === node.__id) placePopover(node);
-        });
       } else {
         popover.hidden = true;
+        popNodeId = null;
       }
       updateLabels();
     }
@@ -989,7 +1044,51 @@
         if (!map.has(key)) map.set(key, { direction: edge.direction, type: edge.type, items: [] });
         map.get(key).items.push(edge.other);
       });
-      return Array.from(map.values()).sort((a, b) => b.items.length - a.items.length);
+      return Array.from(map.values()).sort(
+        (a, b) =>
+          (REL_ORDER[a.type] || 16) - (REL_ORDER[b.type] || 16) || b.items.length - a.items.length
+      );
+    }
+
+    const REL_LIMIT = 5;
+    let popNodeId = null;
+    let relExpanded = new Set();
+
+    function renderRelationships(node) {
+      const groups = relationshipGroups(node);
+      if (!groups.length) return "";
+      const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+      const body = groups
+        .map((group, gIndex) => {
+          const key = `${node.__id}:${gIndex}`;
+          const expanded = relExpanded.has(key);
+          const shown = expanded ? group.items : group.items.slice(0, REL_LIMIT);
+          const rows = shown
+            .map((id) => {
+              const other = byId.get(id);
+              if (!other) return "";
+              return `<li><button type="button" data-focus="${esc(id)}">
+                <span class="dir">${group.direction === "out" ? "→" : "←"}</span>
+                <span class="body"><span class="type">${esc(other.label)}</span>
+                <span class="who">${esc(nodeText(other))}</span></span>
+              </button></li>`;
+            })
+            .join("");
+          const hidden = group.items.length - shown.length;
+          const more = group.items.length > REL_LIMIT
+            ? `<button type="button" class="more" data-expand="${esc(key)}">${
+                expanded ? "Show less" : `+ ${hidden} more ${esc(group.type)}`
+              }</button>`
+            : "";
+          return `<div class="wl3d-rel-group">
+            <div class="wl3d-rel-type"><span>${group.direction === "out" ? "→" : "←"}</span>${esc(
+              group.type
+            )}<em>${group.items.length}</em></div>
+            <ul class="wl3d-pop-rels">${rows}</ul>${more}
+          </div>`;
+        })
+        .join("");
+      return `<div class="wl3d-pop-section"><h4>Connections <em>${total} total</em></h4>${body}</div>`;
     }
 
     function primaryAction(node) {
@@ -1017,7 +1116,6 @@
       const color = COLORS[node.label] || "#b6aecc";
       const stats = popoverStats(node).slice(0, 6);
       const note = popoverNote(node);
-      const groups = relationshipGroups(node).slice(0, 7);
       const action = primaryAction(node);
 
       popover.innerHTML = `
@@ -1039,25 +1137,7 @@
               : ""
           }
           ${note ? `<div class="wl3d-pop-section"><h4>Context</h4><p class="wl3d-pop-note">${esc(note)}</p></div>` : ""}
-          ${
-            groups.length
-              ? `<div class="wl3d-pop-section"><h4>Relationships</h4><ul class="wl3d-pop-rels">${groups
-                  .map((group) => {
-                    const first = byId.get(group.items[0]);
-                    if (!first) return "";
-                    const who =
-                      group.items.length === 1
-                        ? `${first.label} · ${nodeText(first)}`
-                        : `${group.items.length} × ${first.label}`;
-                    return `<li><button type="button" data-focus="${esc(group.items[0])}">
-                      <span class="dir">${group.direction === "out" ? "→" : "←"}</span>
-                      <span class="type">${esc(group.type)}</span>
-                      <span class="who">${esc(who)}</span>
-                    </button></li>`;
-                  })
-                  .join("")}</ul></div>`
-              : ""
-          }
+          ${renderRelationships(node)}
         </div>
         <div class="wl3d-pop-actions">
           ${action && typeof options?.onAction === "function" ? `<button type="button" class="primary" data-act="primary">${esc(action.label)}</button>` : ""}
@@ -1090,25 +1170,17 @@
           }
         });
       });
+      popover.querySelectorAll("[data-expand]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const key = button.dataset.expand;
+          if (relExpanded.has(key)) relExpanded.delete(key); else relExpanded.add(key);
+          renderPopover(node);
+        });
+      });
     }
 
-    let popSize = { w: 334, h: 340 };
-    function placePopover(node) {
-      if (!graph || popover.hidden || !node) return;
-      const point = graph.graph2ScreenCoords(node.x, node.y, node.z);
-      if (!point) return;
-      popSize = { w: popover.offsetWidth || popSize.w, h: popover.offsetHeight || popSize.h };
-      const rect = root.getBoundingClientRect();
-      const w = popSize.w;
-      const h = popSize.h;
-      let left = point.x + 28;
-      if (left + w > rect.width - 12) left = point.x - w - 28;
-      left = clamp(left, 12, Math.max(12, rect.width - w - 12));
-      let top = point.y - h * 0.35;
-      top = clamp(top, 78, Math.max(78, rect.height - h - 14));
-      popover.style.left = `${left}px`;
-      popover.style.top = `${top}px`;
-    }
+    // The inspector is docked in CSS; no floating placement is needed.
+    function placePopover() {}
 
     function focusNode(node) {
       if (!graph) return;
@@ -1118,7 +1190,7 @@
         z: Number(node.z) || 0,
       };
       graph.cameraPosition(
-        { x: position.x + 180, y: position.y + 140, z: position.z + 620 },
+        { x: position.x + 150, y: position.y + 180, z: position.z + 1050 },
         position,
         900
       );
@@ -1164,6 +1236,10 @@
 
     bar.querySelector('[data-action="help"]').addEventListener("click", () => {
       if (typeof options?.onAction === "function") options.onAction("help", null);
+    });
+
+    bar.querySelector('[data-action="back"]').addEventListener("click", () => {
+      if (typeof options?.onAction === "function") options.onAction("back", null);
     });
 
     bar.querySelector('[data-action="layers"]').addEventListener("click", () => {
@@ -1216,13 +1292,7 @@
 
     let frame = 0;
     function tick() {
-      if (frame++ % 2 === 0) {
-        updateLabels();
-        if (state.selectedId) {
-          const node = byId.get(state.selectedId);
-          if (node) placePopover(node);
-        }
-      }
+      if (frame++ % 2 === 0) updateLabels();
       if (container.isConnected) requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
