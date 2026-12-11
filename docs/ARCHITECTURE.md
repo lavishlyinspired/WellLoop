@@ -1,0 +1,91 @@
+# Architecture
+
+## Shape
+
+```text
+Browser
+  ├── Today / Evidence / Experiment Studio
+  ├── 2D SVG evidence timeline
+  └── 3D experiment ribbon (vendored 3d-force-graph)
+        │
+        │ HTTP /api/*
+        ▼
+FastAPI (one process owns the store)
+  ├── deterministic analytics + guardrails
+  ├── experiment lifecycle
+  ├── graph payload for the views
+  └── optional MCP domain tools
+        │
+        ▼
+Neo4j Relate
+  └── examples/demo.rl   (single-file store)
+```
+
+## Why one process owns the store
+
+Relate is an embedded, single-process graph database. A directory-backed or
+single-file store is used from one process; connections are thread-affine. The
+FastAPI process opens the store in its lifespan and keeps every graph call on
+that thread. Clients never open the `.rl` file.
+
+This is a feature for the product: one person, one graph, one file. It is a
+hard limit for a multi-user hosted service, which WellLoop does not claim to
+be.
+
+## Data flow
+
+1. `wellloop/seed.py` generates 90 deterministic synthetic days and writes the
+   graph with idempotent `MERGE` statements.
+2. `wellloop/analytics.py` reads the graph and computes the association, phase
+   comparison and experiment evaluation.
+3. The result is written back as `ExperimentResult`, `EvidenceWindow` and
+   `Insight` nodes, with `DERIVED_FROM` / `CONTAINS` / `SUPPORTED_BY` edges.
+4. The API returns JSON; the web UI renders the same graph in 2D and 3D.
+5. The optional MCP server exposes the product's questions, not raw writes.
+
+## Temporal rule
+
+A `SleepSession` belongs to the **wake-up day**. A `MoodEntry` is that day's
+morning check-in. A habit on day `D` affects the sleep on `D+1` through
+`(:Day)-[:NEXT_DAY]->(:Day)`. The seed, analytics and UI all use this rule.
+
+This avoids the classic same-day join bug where a late coffee is compared with
+the sleep that already happened.
+
+## Why a graph
+
+The same `Day` node takes part in:
+
+- the habit path (`Day → HabitEvent`),
+- the sleep path (`Day → SleepSession`),
+- the experiment window (`Experiment → Phase → Day`),
+- the evidence path (`Insight → EvidenceWindow → Day`),
+- and the confounder path (`Confounder → Day`).
+
+A relational schema can store these rows, but the questions the product asks
+are traversals: "which days support this claim?", "what changed between
+phases?", "what should I test next?", "which confounders touched the
+intervention?". Those are one walk in a graph and several joins plus
+application logic in tables.
+
+## Reference boundary
+
+the reference submission / the reference submission is a reference for patterns only:
+
+- a committed sample `.rl`,
+- a judge-facing quick path,
+- read-only MCP,
+- provenance from a derived result to the observations.
+
+WellLoop does not reuse its clinical vocabulary (LOINC, FHIR, OMOP), schema
+labels, sample data, code, screenshots, copy or risk-centred 3D view. Its
+domain, labels, queries, UI metaphor and demo story are its own.
+
+## Limits
+
+- Single-process, single-user.
+- Whole graph in memory.
+- No built-in authentication, RBAC or encryption.
+- The association is observational.
+- The 3D view is a projection of the same store, not a second database.
+- The demo is synthetic and not a medical device.

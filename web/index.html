@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WellLoop — Personal Wellness Experiment OS</title>
+    <meta
+      name="description"
+      content="Connect sleep, habits and energy in a local Relate graph, then run a measurable personal experiment."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">W</div>
+        <div>
+          <h1>WellLoop</h1>
+          <p>Understand your patterns. Experiment with your habits.</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="pill live">Local Relate graph</span>
+        <span id="store-meta" class="muted"></span>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Views">
+      <button data-view="today" class="active">Today</button>
+      <button data-view="evidence">Evidence</button>
+      <button data-view="experiment">Experiment Studio</button>
+    </nav>
+
+    <main>
+      <section id="view-today" class="view active" aria-live="polite"></section>
+      <section id="view-evidence" class="view" aria-live="polite"></section>
+      <section id="view-experiment" class="view" aria-live="polite"></section>
+    </main>
+
+    <footer>
+      <span>Synthetic demo data · single-file Relate store · no cloud</span>
+      <span id="footer-health"></span>
+    </footer>
+
+    <script src="/graph.js"></script>
+    <script src="/vendor/3d-force-graph.min.js"></script>
+    <script src="/graph3d.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
