@@ -137,6 +137,7 @@ def _checkin_text(checkins: dict[str, str] | None) -> str:
 INTENTS = (
     "why_day",
     "habit_sleep",
+    "mood_energy",
     "phase_change",
     "support_insight",
     "confounders_experiment",
@@ -146,6 +147,7 @@ INTENTS = (
 INTENT_LABELS = {
     "why_day": "One night",
     "habit_sleep": "Habit ↔ sleep",
+    "mood_energy": "Mood & energy",
     "phase_change": "Phase comparison",
     "support_insight": "Evidence lineage",
     "confounders_experiment": "Confounder check",
@@ -171,6 +173,8 @@ def route(question: str, intent: str | None = None) -> str:
         "why" in text and any(word in text for word in ("sleep", "tired", "night", "worse", "bad"))
     ):
         return "why_day"
+    if any(word in text for word in ("energy", "mood", "stress", "anxious", "exhausted")):
+        return "mood_energy"
     return "habit_sleep"
 
 
@@ -231,6 +235,7 @@ def suggestions(conn: relate.Connection, person_id: str) -> list[dict[str, str]]
             ),
         },
         {"intent": "habit_sleep", "question": "Which habits are connected to my sleep?"},
+        {"intent": "mood_energy", "question": "How have my energy and stress been trending?"},
         {
             "intent": "phase_change",
             "question": f"What changed between baseline and intervention in {experiment_name}?",
@@ -256,7 +261,15 @@ def _why_day(conn: relate.Connection, person_id: str, question: str) -> dict[str
     match = DATE_RE.search(question or "")
     target_date = match.group(0) if match else None
     if not target_date:
-        worst = _worst_recent_day(conn, person_id)
+        text = (question or "").lower()
+        window = 30
+        if any(word in text for word in ("yesterday", "last night", "tonight", "today")):
+            window = 1
+        elif any(word in text for word in ("last week", "this week", "past week", "week")):
+            window = 7
+        elif any(word in text for word in ("last month", "this month", "past month", "month")):
+            window = 30
+        worst = _worst_recent_day(conn, person_id, window=window)
         if worst:
             target_date = worst["date"]
     if not target_date:
@@ -516,6 +529,114 @@ def _habit_sleep(conn: relate.Connection, person_id: str) -> dict[str, Any]:
         "table": table,
         "queries": [query],
         "nodeIds": _ids_for_type(conn, top["type"]),
+    }
+
+
+def _mood_energy(conn: relate.Connection, person_id: str) -> dict[str, Any]:
+    by_phase = _q(
+        conn,
+        "Energy, mood and stress by phase",
+        """
+        MATCH (p:Person {id: $pid})-[:HAS_DAY]->(d:Day)-[:HAS_MOOD]->(m:MoodEntry)
+        RETURN coalesce(d.phase, 'unphased') AS phase,
+               count(*) AS days,
+               avg(m.energy) AS energy, avg(m.mood) AS mood, avg(m.stress) AS stress
+        ORDER BY phase
+        """,
+        {"pid": person_id},
+    )
+    recent = _q(
+        conn,
+        "Recent energy, mood and stress",
+        """
+        MATCH (p:Person {id: $pid})-[:HAS_DAY]->(d:Day)-[:HAS_MOOD]->(m:MoodEntry)
+        RETURN d.id AS id, d.date AS date, d.phase AS phase,
+               m.energy AS energy, m.mood AS mood, m.stress AS stress
+        ORDER BY d.dayIndex DESC
+        LIMIT 14
+        """,
+        {"pid": person_id},
+    )
+    rows = recent["rows"]
+    if not rows and not by_phase["rows"]:
+        return _empty("Mood & energy", "There are no mood entries in the graph yet.")
+
+    energies = [row["energy"] for row in rows if row.get("energy") is not None]
+    moods = [row["mood"] for row in rows if row.get("mood") is not None]
+    stresses = [row["stress"] for row in rows if row.get("stress") is not None]
+    mean_energy = _mean(energies)
+    mean_mood = _mean(moods)
+    mean_stress = _mean(stresses)
+
+    with_energy = [row for row in rows if row.get("energy") is not None]
+    best = max(with_energy, key=lambda row: row["energy"]) if with_energy else None
+    low = min(with_energy, key=lambda row: row["energy"]) if with_energy else None
+
+    parts: list[str] = []
+    if mean_energy is not None:
+        tail = f" and stress {mean_stress:.1f}/10" if mean_stress is not None else ""
+        mood_bit = f", mood {mean_mood:.1f}/10" if mean_mood is not None else ""
+        parts.append(
+            f"Over your last {len(rows)} logged days, energy averaged "
+            f"{mean_energy:.1f}/10{mood_bit}{tail}."
+        )
+    if best and low:
+        parts.append(
+            f"Your highest-energy day was {best['date']} ({best['energy']:.1f}/10); "
+            f"your lowest was {low['date']} ({low['energy']:.1f}/10)."
+        )
+    phases = [row for row in by_phase["rows"] if row.get("energy") is not None]
+    if len(phases) > 1:
+        ranked = sorted(phases, key=lambda row: row["energy"], reverse=True)
+        top, bottom = ranked[0], ranked[-1]
+        parts.append(
+            f"{_pretty_phase(top['phase']).capitalize()} has the highest average energy "
+            f"({top['energy']:.1f}/10 over {top['days']} days); "
+            f"{_pretty_phase(bottom['phase'])} the lowest "
+            f"({bottom['energy']:.1f}/10 over {bottom['days']} days)."
+        )
+    parts.append(
+        "Energy, mood and stress are self-reported on the same days as sleep, so read these "
+        "as within-person trends rather than a comparison with anyone else."
+    )
+
+    table = {
+        "columns": ["Phase", "Days", "Avg energy", "Avg mood", "Avg stress"],
+        "rows": [
+            [
+                _pretty_phase(row["phase"]),
+                row["days"],
+                f"{row['energy']:.1f}" if row.get("energy") is not None else "—",
+                f"{row['mood']:.1f}" if row.get("mood") is not None else "—",
+                f"{row['stress']:.1f}" if row.get("stress") is not None else "—",
+            ]
+            for row in by_phase["rows"]
+        ],
+    }
+    return {
+        "intent": "mood_energy",
+        "title": "How your energy, mood and stress are trending",
+        "answer": " ".join(parts),
+        "facts": [
+            {
+                "label": "Days in window",
+                "value": str(len(rows)),
+                "sub": "last 14 with a mood entry",
+            },
+            {
+                "label": "Avg energy",
+                "value": f"{mean_energy:.1f}/10" if mean_energy is not None else "—",
+                "sub": "self-reported",
+            },
+            {
+                "label": "Avg stress",
+                "value": f"{mean_stress:.1f}/10" if mean_stress is not None else "—",
+                "sub": "self-reported",
+            },
+        ],
+        "table": table,
+        "queries": [by_phase, recent],
+        "nodeIds": [row["id"] for row in rows if row.get("id")],
     }
 
 
@@ -1029,6 +1150,10 @@ def answer(
         result = _confounders_experiment(conn, person_id, question)
     elif chosen == "what_next":
         result = _what_next(conn, person_id)
+    elif chosen == "habit_sleep":
+        result = _habit_sleep(conn, person_id)
+    elif chosen == "mood_energy":
+        result = _mood_energy(conn, person_id)
     else:
         result = _habit_sleep(conn, person_id)
 

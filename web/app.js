@@ -2586,12 +2586,22 @@
 
     const run = async (question, intent) => {
       const text = String(question || "").trim();
-      if (!text) return;
+      if (!text) {
+        input.focus();
+        return;
+      }
       input.value = text;
       const result = $("#ask-result");
+      const button = form.querySelector('button[type="submit"]');
+      const label = button ? button.textContent : "";
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Reading…";
+      }
       if (result) {
         result.hidden = false;
         result.innerHTML = `<p class="note">Reading the graph…</p>`;
+        result.scrollIntoView({ behavior: "smooth", block: "start" });
       }
       try {
         const data = await api("/api/ask", {
@@ -2599,8 +2609,14 @@
           body: JSON.stringify({ question: text, intent: intent || null }),
         });
         renderAskResult(data);
+        if (result) result.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (error) {
         if (result) result.innerHTML = `<p class="error">${esc(error.message)}</p>`;
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = label || "Investigate →";
+        }
       }
     };
 

@@ -45,6 +45,16 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def revalidate_static(request, call_next):
+    """Make browsers re-check app.js and friends so fixes are never masked by cache."""
+    response = await call_next(request)
+    path = request.url.path
+    if path.endswith((".js", ".css", ".html")) or path in ("", "/"):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return response
+
+
 class ExperimentDesign(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     hypothesis: str = Field(min_length=5, max_length=500)
