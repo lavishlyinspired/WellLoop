@@ -489,7 +489,13 @@
     bindGo();
     if (name === "run") {
       const frame = $("#run-frame");
-      if (frame && !frame.getAttribute("src")) frame.setAttribute("src", "/run/");
+      if (frame && !frame.getAttribute("src")) {
+        // Reuse the asset fingerprint on the iframe URL too, so a stale cache
+        // cannot show an old Run page after a deploy.
+        const script = Array.from(document.scripts).find((tag) => /\/app\.js/.test(tag.src));
+        const version = script && (script.src.match(/[?&]v=([^&]+)/) || [])[1];
+        frame.setAttribute("src", version ? `/run/?v=${version}` : "/run/");
+      }
     }
     if (name === "graph") {
       requestAnimationFrame(() => {

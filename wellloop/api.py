@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import hashlib
 import io
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -11,7 +12,7 @@ from typing import Literal
 from datetime import date
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -24,6 +25,21 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 TRY_DIR = ROOT / "docs" / "try"  # in-browser WASM demo, served at /run
 DEMO_DIR = ROOT / "docs" / "demo"
+
+
+def _asset_version() -> str:
+    """Fingerprint the browser assets so a deploy cannot be masked by a cache.
+
+    Cloudflare's browser-cache setting can override the origin's Cache-Control,
+    so the HTML points at /app.js?v=<hash> instead of relying on headers.
+    """
+    stamps = []
+    for name in ("app.js", "styles.css", "graph.js", "graph3d.js"):
+        try:
+            stamps.append(f"{name}:{(WEB_DIR / name).stat().st_mtime_ns}")
+        except OSError:
+            continue
+    return hashlib.sha1("|".join(stamps).encode()).hexdigest()[:10]
 
 
 @asynccontextmanager
@@ -637,6 +653,16 @@ async def export_experiment(experiment_id: str) -> dict:
     if not value:
         raise HTTPException(status_code=404, detail="Experiment not found")
     return value
+
+
+@app.get("/", include_in_schema=False)
+async def index() -> HTMLResponse:
+    """Serve the shell with fingerprinted asset URLs."""
+    version = _asset_version()
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    for asset in ("/app.js", "/styles.css", "/graph.js", "/graph3d.js"):
+        html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache, must-revalidate"})
 
 
 app.mount("/run", StaticFiles(directory=TRY_DIR, html=True), name="run")

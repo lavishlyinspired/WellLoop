@@ -134,6 +134,19 @@ The temporal rule is explicit: **a sleep session belongs to the wake-up day**,
 so "caffeine today → sleep tonight → energy tomorrow" is a real path:
 `(:Day)-[:NEXT_DAY]->(:Day)`.
 
+## How it works
+
+![How WellLoop works: capture a day, store it in one graph, ask it a question, run an experiment, keep the evidence attached](docs/images/how-it-works.png)
+
+A check-in writes nodes; a question is routed to a curated investigation and answered
+by read-only Cypher plus statistics computed in Python; a hunch becomes an experiment
+whose plan is locked before the data; and the result stays attached to the days that
+produced it. The read-only surfaces — 3D graph, Run page, Relate console and the MCP
+server — all read the same file and none of them can write.
+
+The board is generated from [`docs/diagrams/how-it-works.html`](docs/diagrams/how-it-works.html),
+which is the editable source for this image.
+
 ## How it uses Relate
 
 **Mode: single file (`examples/demo.rl`).**
