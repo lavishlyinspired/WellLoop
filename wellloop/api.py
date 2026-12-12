@@ -47,10 +47,14 @@ app = FastAPI(
 
 @app.middleware("http")
 async def slash_redirects(request, call_next):
-    """Send /run and /demo to their trailing-slash directories."""
+    """Send /run and /demo to their trailing-slash directories, and bare page
+    names such as /graph or /today to the app's hash routes."""
     path = request.url.path
     if path in ("/run", "/demo"):
         return RedirectResponse(path + "/", status_code=308)
+    page = path.strip("/").lower()
+    if page in ("today", "journal", "evidence", "experiments", "graph", "relate"):
+        return RedirectResponse(f"/#{page}", status_code=308)
     return await call_next(request)
 
 

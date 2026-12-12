@@ -2327,22 +2327,22 @@ textarea {
 
 .relate-top {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .relate-title h1 {
-  font: 500 30px/1.1 var(--serif);
-  letter-spacing: -0.6px;
+  font: 500 26px/1.1 var(--serif);
+  letter-spacing: -0.5px;
   margin: 0;
 }
 
 .relate-sub {
   display: block;
-  margin-top: 4px;
+  margin-top: 3px;
   font-size: 11.5px;
   color: var(--muted);
 }
@@ -2357,9 +2357,10 @@ textarea {
 .relate-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  align-items: baseline;
+  gap: 2px 16px;
   margin-bottom: 12px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -2422,7 +2423,7 @@ textarea {
 /* inline graph panel: clicking a Relate result opens the canvas here */
 .relate-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(400px, 560px);
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 480px);
   gap: 16px;
   align-items: start;
 }
@@ -2823,19 +2824,24 @@ textarea {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px 10px;
+  gap: 14px;
+  padding: 15px 18px 11px;
   border-bottom: 1px solid var(--line);
 }
 
+.console-head h2,
 .console-head h3 {
-  font: 500 18px/1.2 var(--serif);
-  margin: 0 0 3px;
+  font: 500 19px/1.2 var(--serif);
+  letter-spacing: -0.2px;
+  margin: 3px 0 4px;
+  color: var(--ink);
 }
 
 .console-head p {
   margin: 0;
-  font-size: 10.5px;
+  max-width: 66ch;
+  font-size: 11.5px;
+  line-height: 1.55;
   color: var(--muted);
 }
 
@@ -4215,6 +4221,22 @@ body.graph-overlay .mobilebar {
     var(--paper);
 }
 
+/* the Ask/Cypher tabs are a compact control, not a full-width bar */
+.ask-card .seg {
+  width: fit-content;
+  margin: 12px 18px 0;
+}
+
+.ask-card .seg button {
+  flex: 0 0 auto;
+  padding: 7px 22px;
+  font-size: 11.5px;
+}
+
+.ask-panel {
+  padding: 12px 18px 16px;
+}
+
 .ask-head {
   display: flex;
   align-items: flex-start;
@@ -4269,8 +4291,8 @@ body.graph-overlay .mobilebar {
   background: #fff;
   color: #5f596e;
   border-radius: 999px;
-  padding: 6px 10px;
-  font: 600 10.5px/1 var(--sans);
+  padding: 6px 12px;
+  font: 600 11px/1.2 var(--sans);
   cursor: pointer;
   text-align: left;
 }
@@ -4300,8 +4322,8 @@ body.graph-overlay .mobilebar {
 }
 
 .ask-answer-head h3 {
-  font: 500 19px/1.2 var(--serif);
-  margin: 5px 0 0;
+  font: 500 18px/1.25 var(--serif);
+  margin: 4px 0 0;
 }
 
 .ask-answer-head .mono {
@@ -4325,7 +4347,8 @@ body.graph-overlay .mobilebar {
 
 .ask-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 210px));
+  justify-content: start;
   gap: 8px;
 }
 
@@ -4367,6 +4390,7 @@ body.graph-overlay .mobilebar {
 
 .ask-table {
   margin: 0;
+  width: 100%;
 }
 
 .ask-table th {
@@ -4377,7 +4401,7 @@ body.graph-overlay .mobilebar {
 
 .ask-table td,
 .ask-table th {
-  padding: 7px 10px;
+  padding: 7px 9px;
   white-space: nowrap;
   font-size: 10.5px;
 }

@@ -196,6 +196,18 @@ def _worst_recent_day(conn: relate.Connection, person_id: str, window: int = 30)
     return rows[0] if rows else None
 
 
+_TIME_RE = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", re.IGNORECASE)
+
+
+def _time_tokens(text: str) -> set[str]:
+    """Normalise clock times so '3 PM' and '2 PM' can never collide."""
+    tokens = set()
+    for match in _TIME_RE.finditer(text or ""):
+        hour, minute, meridiem = match.group(1), match.group(2), match.group(3).lower()
+        tokens.add(f"{int(hour)}{meridiem}" + (f":{minute}" if minute else ""))
+    return tokens
+
+
 def _default_experiment(conn: relate.Connection, person_id: str) -> dict | None:
     experiments = analytics.experiments_summary(conn, person_id)
     evaluated = [item for item in experiments if item.get("result")]
@@ -212,10 +224,43 @@ def _experiment_for_question(
         name = str(item.get("name") or "").lower()
         if name and name in text:
             return item
+    # A clock time in the question is a specific claim about which experiment is
+    # meant: "after 3 PM" must never be answered with "after 2 PM".
+    asked_times = _time_tokens(text)
+    if asked_times:
+        for item in experiments:
+            if _time_tokens(str(item.get("name") or "")) == asked_times:
+                return item
+        return None
     for item in experiments:
         if item.get("result") and "caffeine" in text and "caffeine" in str(item.get("name") or "").lower():
             return item
     return _default_experiment(conn, person_id)
+
+
+def _experiment_names(conn: relate.Connection, person_id: str) -> list[str]:
+    return [
+        str(item.get("name"))
+        for item in analytics.experiments_summary(conn, person_id)
+        if item.get("name")
+    ]
+
+
+def _no_experiment_message(
+    conn: relate.Connection, person_id: str, question: str, title: str
+) -> dict[str, Any]:
+    """Explain a miss instead of answering about a different experiment."""
+    names = _experiment_names(conn, person_id)
+    if not names:
+        return _empty(title, "There is no experiment in the graph yet.")
+    asked = sorted(_time_tokens(question))
+    asked_hint = f" for {', '.join(asked).replace('pm', ' PM').replace('am', ' AM')}" if asked else ""
+    listed = ", ".join(f"“{name}”" for name in names)
+    return _empty(
+        title,
+        f"There is no experiment in the graph{asked_hint}. The experiments here are "
+        f"{listed} — ask about one of those, and every number stays traceable.",
+    )
 
 
 def suggestions(conn: relate.Connection, person_id: str) -> list[dict[str, str]]:
@@ -661,7 +706,7 @@ def _ids_for_type(conn: relate.Connection, habit_type: str, limit: int = 12) -> 
 def _phase_change(conn: relate.Connection, person_id: str, question: str) -> dict[str, Any]:
     experiment = _experiment_for_question(conn, person_id, question)
     if not experiment:
-        return _empty("Phase comparison", "There is no experiment in the graph yet.")
+        return _no_experiment_message(conn, person_id, question, "Phase comparison")
     query = _q(
         conn,
         "Each phase, its days, the following night and check-ins",
@@ -904,7 +949,7 @@ def _confounders_experiment(
 ) -> dict[str, Any]:
     experiment = _experiment_for_question(conn, person_id, question)
     if not experiment:
-        return _empty("Confounder check", "There is no experiment in the graph yet.")
+        return _no_experiment_message(conn, person_id, question, "Confounder check")
     query = _q(
         conn,
         "Context tags attached to each phase",
