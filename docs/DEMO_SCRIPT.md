@@ -2,8 +2,9 @@
 
 Record the graph-first app at <http://127.0.0.1:8000> after `make demo`.
 
-**Current recorded cut:** `artifacts/wellloop-demo.mp4` is 65 s with narration
-from `scripts/record_demo.py` (macOS `say` + Playwright + ffmpeg). The table
+**Current recorded cut:** `artifacts/wellloop-demo.mp4` is 70 s with narration
+from `scripts/record_demo.py` (a neural male voice via `edge-tts`, with macOS
+`say` as an offline fallback; Playwright + ffmpeg). The table
 below is the 90-second expansion if you want a slower take.
 
 The UI is a calm dashboard with six pages: Today, Journal, Evidence,

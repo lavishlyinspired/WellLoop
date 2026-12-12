@@ -8,8 +8,9 @@ path attached.
 
 **Repo:** <https://github.com/lavishlyinspired/WellLoop>
 
-**Demo video:** `artifacts/wellloop-demo.mp4` (65 s, narrated — the current cut
-from `scripts/record_demo.py`; replace it with a personal take if you prefer.
+**Demo video:** `artifacts/wellloop-demo.mp4` (70 s, narrated — the current cut
+from `scripts/record_demo.py` with a neural male voice; replace it with a
+personal take if you prefer.
 The timings in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) describe a longer 90 s
 version).
 

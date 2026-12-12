@@ -1,17 +1,20 @@
 """Record a narrated WellLoop demo.
 
 One command starts a throwaway server on a temporary copy of the synthetic
-store, synthesises a calm voice-over with macOS `say`, drives the current UI,
-burns in captions, and muxes video + audio into one MP4.
+store, synthesises a calm voice-over with a neural male voice (`edge-tts`,
+falling back to macOS `say`), drives the current UI, burns in captions, and
+muxes video + audio into one MP4.
 
     python scripts/record_demo.py
 
 Output: artifacts/wellloop-demo.mp4 (gitignored).
-Requires: macOS `say`, ffmpeg, and the Playwright browser used by the tests.
+Requires: ffmpeg, the Playwright browser used by the tests, and optionally
+`edge-tts` plus network access for the neural voice.
 """
 from __future__ import annotations
 
 import argparse
+import asyncio
 import os
 import shutil
 import subprocess
@@ -25,8 +28,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-VOICE = "Samantha"
-RATE = 172
+VOICE = "en-US-AndrewNeural"
+SAY_VOICE = "Daniel"
+RATE = "-4%"
+PITCH = "-2Hz"
 LEAD = 1.0
 GAP = 0.55
 TAIL = 1.2
@@ -34,7 +39,7 @@ TAIL = 1.2
 SCENES = [
     (
         "today",
-        "This is WellLoop: ninety days of my sleep, habits and self-reported energy, "
+        "This is Well Loop. Ninety days of my sleep, habits and self-reported energy, "
         "in one local Relate graph.",
     ),
     (
@@ -60,15 +65,18 @@ SCENES = [
     ),
     (
         "graph",
-        "The graph is the product: date on x, outcome on y, phase on z, with the experiment, "
-        "insight and evidence window connected above.",
+        "The graph is the product. Date on the x axis, outcome on y, phase on z, with the "
+        "experiment, insight and evidence window connected above.",
     ),
     (
         "close",
-        "Relate is the database and the reason it works: one file, read-only queries, "
+        "Relate is the database, and the reason this works. One file, read-only queries, "
         "no cloud, and every number traceable.",
     ),
 ]
+
+# How early each screen change starts before its narration line.
+SCENE_LEADS = [0.0, 0.45, 0.45, 0.45, 1.4, 2.4, 0.0]
 
 CAPTION_JS = """
 (() => {
@@ -115,26 +123,71 @@ def wait_for_health(url: str, timeout: float = 45.0) -> None:
     raise RuntimeError(f"server did not become healthy at {url}: {last}")
 
 
+def _to_wav(source: Path, target: Path) -> None:
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            str(source),
+            "-ar",
+            "22050",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            str(target),
+        ],
+        check=True,
+    )
+
+
+def _say_fallback(text: str, target: Path) -> None:
+    subprocess.run(
+        [
+            "say",
+            "-v",
+            SAY_VOICE,
+            "-r",
+            "168",
+            "-o",
+            str(target),
+            "--data-format=LEI16@22050",
+            text,
+        ],
+        check=True,
+    )
+
+
 def say_lines(out_dir: Path) -> list[Path]:
+    """Synthesise each scene with a neural male voice; fall back to macOS `say`."""
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []
+    try:
+        import edge_tts  # type: ignore
+    except Exception:  # noqa: BLE001
+        edge_tts = None
+
     for index, (_, text) in enumerate(SCENES):
-        path = out_dir / f"scene-{index:02d}.wav"
-        subprocess.run(
-            [
-                "say",
-                "-v",
-                VOICE,
-                "-r",
-                str(RATE),
-                "-o",
-                str(path),
-                "--data-format=LEI16@22050",
-                text,
-            ],
-            check=True,
-        )
-        paths.append(path)
+        mp3 = out_dir / f"scene-{index:02d}.mp3"
+        wav = out_dir / f"scene-{index:02d}.wav"
+        done = False
+        if edge_tts is not None:
+            try:
+                async def synth() -> None:
+                    communicate = edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH)
+                    await communicate.save(str(mp3))
+
+                asyncio.run(synth())
+                _to_wav(mp3, wav)
+                done = True
+            except Exception as error:  # noqa: BLE001
+                print(f"edge-tts failed for scene {index}: {error}; using say")
+        if not done:
+            _say_fallback(text, wav)
+        paths.append(wav)
     return paths
 
 
@@ -149,8 +202,12 @@ def build_narration(paths: list[Path], out: Path) -> tuple[float, list[float], f
         channels = first.getnchannels()
         width = first.getsampwidth()
         rate = first.getframerate()
-    silence = b"\x00" * int(rate * channels * width * LEAD)
-    gap = b"\x00" * int(rate * channels * width * GAP)
+    # Pad whole frames only. A pad whose byte count is not a multiple of the
+    # frame size shifts every following sample by a byte and turns the stream
+    # into full-scale garbage, so round down in frames, not bytes.
+    frame = channels * width
+    silence = b"\x00" * (int(rate * LEAD) * frame)
+    gap = b"\x00" * (int(rate * GAP) * frame)
     starts: list[float] = []
     cursor = LEAD
     with wave.open(str(out), "wb") as target:
@@ -214,22 +271,22 @@ def record(url: str, raw_dir: Path, starts: list[float], total: float) -> tuple[
         start = time.time()
         lead_video = max(0.0, start - video_clock - 0.15)
 
-        sleep_until(start, starts[0])
+        sleep_until(start, max(0.0, starts[0] - SCENE_LEADS[0]))
         # 0 — Today is already open.
 
-        sleep_until(start, starts[1])
+        sleep_until(start, max(0.0, starts[1] - SCENE_LEADS[1]))
         page.click('[data-page="evidence"]')
         page.wait_for_timeout(500)
 
-        sleep_until(start, starts[2])
+        sleep_until(start, max(0.0, starts[2] - SCENE_LEADS[2]))
         page.click('[data-page="experiments"]')
         page.wait_for_timeout(500)
 
-        sleep_until(start, starts[3])
+        sleep_until(start, max(0.0, starts[3] - SCENE_LEADS[3]))
         page.click('[data-page="journal"]')
         page.wait_for_timeout(500)
 
-        sleep_until(start, starts[4])
+        sleep_until(start, max(0.0, starts[4] - SCENE_LEADS[4]))
         page.click('[data-page="relate"]')
         page.wait_for_timeout(900)
         try:
@@ -243,7 +300,7 @@ def record(url: str, raw_dir: Path, starts: list[float], total: float) -> tuple[
         except Exception:  # noqa: BLE001 - the scene still records
             pass
 
-        sleep_until(start, starts[5])
+        sleep_until(start, max(0.0, starts[5] - SCENE_LEADS[5]))
         page.click('[data-page="graph"]')
         page.wait_for_timeout(2400)
         try:
@@ -291,7 +348,11 @@ def to_mp4(webm: Path, audio: Path, out: Path, lead_video: float) -> None:
             "-c:a",
             "aac",
             "-b:a",
-            "160k",
+            "192k",
+            "-ar",
+            "48000",
+            "-af",
+            "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000",
             "-shortest",
             "-movflags",
             "+faststart",
