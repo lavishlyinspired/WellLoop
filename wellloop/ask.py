@@ -42,6 +42,7 @@ def _q(
     return {
         "label": label,
         "cypher": query,
+        "params": params or {},
         "ms": elapsed,
         "rowCount": len(rows),
         "rows": rows,

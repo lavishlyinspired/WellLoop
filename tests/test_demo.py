@@ -137,6 +137,33 @@ def test_csv_import_parser() -> None:
     assert days[1]["activity"][0]["durationMin"] == 35
 
 
+def test_read_only_cypher_guard() -> None:
+    from wellloop import ai
+
+    assert "LIMIT 50" in ai.validate_read_only("MATCH (n) RETURN n")
+    for bad in ("MATCH (n) DELETE n", "CREATE (n:Day)", "MATCH (n) SET n.x = 1"):
+        try:
+            ai.validate_read_only(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"write query was accepted: {bad}")
+
+
+def test_curated_console_fallback_runs(conn) -> None:
+    from wellloop import ai
+
+    fallback = ai.curated_for(
+        conn, "demo-person", "which habits are connected to my sleep?", "model down"
+    )
+    assert fallback["ok"] is True
+    assert fallback["source"] == "curated"
+    assert fallback["cypher"].lstrip().startswith("MATCH")
+    assert fallback["params"]
+    result = ai.run(conn, fallback["cypher"], limit=5, params=fallback["params"])
+    assert result["returned"] <= 5
+    assert result["columns"]
+
+
 def test_graph_payload(conn) -> None:
     payload = analytics.graph_payload(conn)
     assert payload["meta"]["nodeCount"] > 400
@@ -201,5 +228,17 @@ def test_api_smoke() -> None:
         )
         assert asked.status_code == 200
         assert asked.json()["queries"][0]["cypher"]
+
+        assert client.get("/api/ai/status").status_code == 200
+        run = client.post(
+            "/api/relate/run",
+            json={"cypher": "MATCH (n) RETURN count(*) AS n", "limit": 5},
+        )
+        assert run.status_code == 200
+        assert run.json()["rows"][0]["n"] > 0
+        refused = client.post(
+            "/api/relate/run", json={"cypher": "MATCH (n) DELETE n"}
+        )
+        assert refused.status_code == 400
 
         assert client.get("/api/relate/query/not-a-query").status_code == 404

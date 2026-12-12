@@ -27,7 +27,10 @@ person). The repo is public, Apache-2.0, and tagged `relate` and
     **Evidence lineage**.
   - Click **Highlight in graph** and then a result row: the app dims the rest
     of the graph and highlights the nodes the query returned.
-  - The console shows the exact Cypher, the rows and the query time.
+  - The console shows the exact Cypher, the rows and the query time. The
+    Cypher is editable, **Run** re-executes it, and **Ask in English** can
+    generate a query from a question (with a labelled curated fallback when no
+    model is configured).
 
 ## 5 minutes: Relate from the command line
 

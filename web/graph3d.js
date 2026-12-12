@@ -238,7 +238,7 @@
     background-size: 36px 36px; opacity:.34;
     mask-image: radial-gradient(circle at 55% 45%, black, transparent 82%); }
   .wl3d-canvas { position:absolute; inset:0; }
-  .wl3d-canvas canvas { display:block; }
+  .wl3d-canvas canvas { display:block; touch-action:none; }
 
   /* one floating command bar */
   .wl3d-bar { position:absolute; top:14px; left:16px; right:16px; z-index:7;
@@ -295,7 +295,7 @@
     font-size:10.5px; line-height:1.45; color:#a49db1; }
 
   /* labels */
-  .wl3d-label { position:absolute; left:0; top:0; z-index:3; pointer-events:none;
+  .wl3d-label { position:absolute; left:0; top:0; z-index:3; pointer-events:auto; cursor:pointer;
     padding:5px 10px; border-radius:8px; background:rgba(255,253,253,.95);
     border:1px solid #e7e0f0; color:#423c50;
     font:600 13.5px/1.2 Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing:.01em;
@@ -495,14 +495,22 @@
     const label = node.label;
     if (label === "Person") return "You";
     if (label === "Experiment") return props.name || "Experiment";
-    if (label === "ExperimentPhase") return props.type || "phase";
+    if (label === "ExperimentPhase") return `${props.type || "phase"} phase`;
     if (label === "ExperimentResult") return `result · ${props.status || "stored"}`;
-    if (label === "EvidenceWindow") return `${props.kind || "window"}${props.phase ? ` · ${props.phase}` : ""}`;
+    if (label === "EvidenceWindow") {
+      const kind = props.kind || "evidence";
+      return props.sampleSize != null ? `${kind} · n=${props.sampleSize}` : kind;
+    }
     if (label === "Insight") return `insight · ${props.claimType || "claim"}`;
     if (label === "Hypothesis") return `hypothesis · ${props.status || "backlog"}`;
     if (label === "Confounder") return props.name || "confounder";
-    if (label === "Day") return props.date ? props.date.slice(5) : "day";
-    if (label === "SleepSession") return props.onsetTime ? `sleep · ${props.onsetTime}` : "sleep";
+    if (label === "Day") {
+      return props.date ? `${props.date.slice(5)}${props.weekday ? ` ${props.weekday}` : ""}` : "day";
+    }
+    if (label === "SleepSession") {
+      const hours = props.durationMin != null ? `${Math.floor(props.durationMin / 60)}h ` : "";
+      return props.onsetTime ? `sleep ${hours}· ${props.onsetTime}` : "sleep";
+    }
     if (label === "MoodEntry") return props.energy != null ? `energy ${props.energy}` : "mood";
     if (label === "HabitEvent") return props.label || props.type || "habit";
     if (label === "ActivitySession") return props.type ? `${props.type} session` : "activity";
@@ -821,13 +829,15 @@
         };
       });
 
+      const compact = (root.clientWidth || window.innerWidth) < 680;
+
       graph = ForceGraph3D({ controlType: "orbit" })(canvasHost)
         .backgroundColor("rgba(0,0,0,0)")
         .showNavInfo(false)
-        .nodeRelSize(13)
+        .nodeRelSize(compact ? 22 : 16)
         .nodeOpacity(0.97)
-        .nodeResolution(14)
-        .nodeVal((node) => NODE_SIZE[node.label] || 5)
+        .nodeResolution(18)
+        .nodeVal((node) => (NODE_SIZE[node.label] || 5) * (compact ? 1.5 : 1.2))
         .nodeColor(nodeColor)
         .nodeLabel(tooltip)
         .linkColor(linkColor)
@@ -864,7 +874,7 @@
         const w = root.clientWidth || window.innerWidth;
         const h = root.clientHeight || window.innerHeight;
         if (w && h) graph.width(w).height(h);
-        graph.zoomToFit(duration, 90);
+        graph.zoomToFit(duration, compact ? 24 : 90);
       };
       requestAnimationFrame(() => fitNow(600));
       setTimeout(() => fitNow(400), 700);
@@ -877,6 +887,12 @@
           label.className = `wl3d-label${META_LABELS.has(node.label) ? " meta" : ""}`;
           label.textContent = nodeText(node);
           label.dataset.id = node.__id;
+          label.title = "Click to open this node";
+          label.style.pointerEvents = "none";
+          label.addEventListener("click", (event) => {
+            event.stopPropagation();
+            selectNode(node.__id);
+          });
           label.style.opacity = "0";
           labelLayer.appendChild(label);
           return {
@@ -915,6 +931,7 @@
         }
         if (!visible) {
           label.style.opacity = "0";
+          label.style.pointerEvents = "none";
           return;
         }
         const point = graph.graph2ScreenCoords(node.x, node.y, node.z);
@@ -926,6 +943,7 @@
           point.y > rect.height + 60
         ) {
           label.style.opacity = "0";
+          label.style.pointerEvents = "none";
           return;
         }
         const above = { x: point.x - w / 2, y: point.y - h * 1.7, w, h };
@@ -935,10 +953,12 @@
         );
         if (!fits) {
           label.style.opacity = "0";
+          label.style.pointerEvents = "none";
           return;
         }
         placed.push(fits);
         label.style.opacity = "1";
+        label.style.pointerEvents = "auto";
         label.style.transform =
           fits === above
             ? `translate(-50%,-160%) translate(${point.x}px,${point.y}px)`

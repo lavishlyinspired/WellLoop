@@ -2,6 +2,10 @@
 
 Record the graph-first app at <http://127.0.0.1:8000> after `make demo`.
 
+**Current recorded cut:** `artifacts/wellloop-demo.mp4` is 65 s with narration
+from `scripts/record_demo.py` (macOS `say` + Playwright + ffmpeg). The table
+below is the 90-second expansion if you want a slower take.
+
 The UI is a calm dashboard with six pages: Today, Journal, Evidence,
 Experiments, Graph and Relate (plus a Run page for the WASM playground). The 3D
 timeline lives on its own full-screen Graph page, so the dashboard stays

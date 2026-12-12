@@ -8,9 +8,10 @@ path attached.
 
 **Repo:** <https://github.com/lavishlyinspired/WellLoop>
 
-**Demo video:** `artifacts/wellloop-demo.mp4` (63 s, captioned, silent draft —
-replace with a narrated take if you prefer; the timings in
-[`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) match it).
+**Demo video:** `artifacts/wellloop-demo.mp4` (65 s, narrated — the current cut
+from `scripts/record_demo.py`; replace it with a personal take if you prefer.
+The timings in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) describe a longer 90 s
+version).
 
 ---
 
@@ -105,8 +106,10 @@ Relate capabilities used:
   Cypher console with nine presets (`labels`, `relationships`, `next-day`,
   `phase-comparison`, `evidence-lineage`, `confounders`, `untested`, `fulltext`,
   `provenance`), an inline graph, semantic search and **Ask the Graph**. The
-  console shows the exact query, the rows and the timing; the Journal is a
-  dense, filterable table over the same `Day` nodes.
+  console accepts a plain-English question, generates one read-only query (with
+  a curated fallback), lets you edit it, and has a **Run** button. It shows the
+  exact query, the rows and the timing; the Journal is a dense, filterable table
+  over the same `Day` nodes.
 
 The graph page is generated from the same `/api/graph` query and the same store,
 so it cannot drift from the data.

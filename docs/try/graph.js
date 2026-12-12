@@ -142,11 +142,11 @@ ORDER BY d.date LIMIT 10`,
   {
     id: "phase",
     title: "Phase comparison in one query",
-    explain: "Experiment → Phase → Day → SleepSession, compared in one traversal.",
+    explain: "Experiment → Phase → Day → next night, compared in one traversal.",
     file: "wellloop/relate_queries.py",
     cypher: `MATCH (e:Experiment {id:'exp-caffeine-2pm'})-[:HAS_PHASE]->(p:ExperimentPhase)
-       -[:INCLUDES_DAY]->(d:Day)-[:HAS_SLEEP]->(s:SleepSession)
-RETURN p.type AS phase, count(s) AS nights, avg(s.onsetMin) AS meanOnset`,
+       -[:INCLUDES_DAY]->(d:Day)-[:NEXT_DAY]->(:Day)-[:HAS_SLEEP]->(s:SleepSession)
+RETURN p.type AS phase, count(DISTINCT d) AS nights, avg(s.onsetMin) AS meanOnset`,
   },
   {
     id: "evidence",

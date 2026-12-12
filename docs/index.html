@@ -135,7 +135,13 @@
     /* gallery */
     .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     figure.shot { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
-    figure.shot img { display: block; width: 100%; height: auto; }
+    figure.shot img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+
+    .lightbox { position: fixed; inset: 0; z-index: 9999; display: none; place-items: center; padding: 24px; background: rgba(20, 18, 30, 0.84); }
+    .lightbox.open { display: grid; }
+    .lightbox img { max-width: 96vw; max-height: 90vh; border-radius: 14px; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5); cursor: zoom-out; background: #fff; }
+    .lightbox-close { position: absolute; top: 16px; right: 18px; width: 42px; height: 42px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+    .lightbox-close:hover { background: rgba(255, 255, 255, 0.26); }
     figure.shot figcaption { padding: 12px 16px; font-size: 12px; color: #6b6579; border-top: 1px solid var(--line); }
     figure.shot figcaption b { color: var(--ink); }
 
@@ -162,6 +168,14 @@
     .rubric td:first-child { font-weight: 700; white-space: nowrap; }
     .rubric td:last-child { color: #6b6579; }
     .pts { font-weight: 800; color: var(--violet); }
+
+    .eval-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .eval-card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); }
+    .eval-card span { display: inline-block; font: 800 9px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--violet); background: #f1ecfd; border-radius: 999px; padding: 5px 8px; }
+    .eval-card h3 { margin: 9px 0 5px; font: 600 16px/1.2 var(--serif); }
+    .eval-card p { margin: 0; font-size: 12.5px; line-height: 1.55; color: #6b6579; }
+    .eval-card a { display: inline-block; margin-top: 9px; font-size: 11.5px; font-weight: 700; }
+    @media (max-width: 900px) { .eval-grid { grid-template-columns: 1fr; } }
 
     footer { padding: 44px 0 60px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); margin-top: 30px; }
     footer a { color: var(--violet); text-decoration: none; }
@@ -289,12 +303,47 @@
           <figure class="shot"><img src="images/ask.png" alt="Ask the Graph with the answer, evidence and exact Cypher" loading="lazy" /><figcaption><b>Ask the Graph</b> — question, evidence cards, exact Cypher and timing, then highlight in the graph.</figcaption></figure>
           <figure class="shot"><img src="images/evidence.png" alt="Evidence tab with association and evidence path" loading="lazy" /><figcaption><b>Evidence</b> — an association with its window, sample size and confounders.</figcaption></figure>
           <figure class="shot"><img src="images/experiment.png" alt="Experiment page with phases and result" loading="lazy" /><figcaption><b>Experiments</b> — phases, adherence, result and the days behind it.</figcaption></figure>
-          <figure class="shot"><img src="images/console.png" alt="Relate Cypher console with live results" loading="lazy" /><figcaption><b>Relate console</b> — read-only Cypher presets with live rows and timing.</figcaption></figure>
           <figure class="shot"><img src="images/relate-inline.png" alt="Graph canvas opening beside the Relate console" loading="lazy" /><figcaption><b>Relate + graph</b> — click a result row and the canvas opens in the same page.</figcaption></figure>
           <figure class="shot"><img src="images/graph-orbit.png" alt="3D timeline graph with the node inspector" loading="lazy" /><figcaption><b>3D graph</b> — orbit the store; the inspector lists every edge and drills down.</figcaption></figure>
           <figure class="shot"><img src="images/run.png" alt="In-app Run page with the Relate WebAssembly query editor" loading="lazy" /><figcaption><b>Run</b> — the same store in Relate WebAssembly, editable Cypher, no server.</figcaption></figure>
           <figure class="shot"><img src="images/report.png" alt="PDF experiment report with charts, tables and day-by-day evidence" loading="lazy" /><figcaption><b>PDF report</b> — charts, phase table and day-by-day evidence, previewable in the app.</figcaption></figure>
           <figure class="shot"><img src="images/static-3d.png" alt="Standalone 3D graph export with a back link" loading="lazy" /><figcaption><b>Static export</b> — one HTML file with the graph and a Back to WellLoop link.</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="block" id="evaluators">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">For evaluators</div>
+            <h2>Everything is inspectable.</h2>
+            <p>Pick a path. Every number is a node, every claim is a path, and every answer can show the Cypher behind it.</p>
+          </div>
+        </div>
+        <div class="eval-grid">
+          <article class="eval-card">
+            <span>30 seconds</span>
+            <h3>See the graph</h3>
+            <p>Open the zero-install 3D view. Click a Day, a habit or the experiment: the inspector lists properties and every relationship.</p>
+            <a href="demo/wellloop-3d.html">Open the 3D graph →</a>
+          </article>
+          <article class="eval-card">
+            <span>2 minutes</span>
+            <h3>Question it</h3>
+            <p>Run a read-only preset in the browser, or ask the app a question and get the answer, the evidence cards, the exact Cypher and its timing.</p>
+            <a href="try/">Query the sample graph →</a>
+          </article>
+          <article class="eval-card">
+            <span>5 minutes</span>
+            <h3>Reproduce it</h3>
+            <p><code>make setup &amp;&amp; make demo</code>; the committed <code>examples/demo.rl</code> is content-reproducible from the seed. <code>make verify</code> prints the fingerprint.</p>
+            <a href="https://github.com/lavishlyinspired/WellLoop/blob/main/START_HERE.md">START_HERE.md →</a>
+          </article>
+          <article class="eval-card">
+            <span>10 minutes</span>
+            <h3>Audit it</h3>
+            <p>1/5/15-minute paths, the rubric map, the read-only MCP command, the tests and the evidence lineage are all in the judge guide.</p>
+            <a href="https://github.com/lavishlyinspired/WellLoop/blob/main/JUDGES.md">JUDGES.md →</a>
+          </article>
         </div>
       </section>
 
@@ -349,5 +398,36 @@
       Synthetic data only. Wellness, not diagnosis. Associations are never turned into causal claims.
     </div>
   </footer>
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <button class="lightbox-close" type="button" aria-label="Close preview">×</button>
+    <img alt="" />
+  </div>
+  <script>
+    (() => {
+      const box = document.getElementById("lightbox");
+      const image = box.querySelector("img");
+      const close = box.querySelector(".lightbox-close");
+      const open = (src, alt) => {
+        image.src = src;
+        image.alt = alt || "Screenshot preview";
+        box.classList.add("open");
+        document.body.style.overflow = "hidden";
+      };
+      const shut = () => {
+        box.classList.remove("open");
+        document.body.style.overflow = "";
+      };
+      document.querySelectorAll(".gallery img").forEach((img) => {
+        img.addEventListener("click", () => open(img.src, img.alt));
+      });
+      close.addEventListener("click", shut);
+      box.addEventListener("click", (event) => {
+        if (event.target === box) shut();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") shut();
+      });
+    })();
+  </script>
 </body>
 </html>

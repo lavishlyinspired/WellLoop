@@ -25,6 +25,7 @@
     searchActive: -1,
     nodeLookup: new Map(),
     activeQuery: null,
+    queryParams: {},
     lastQueryResult: null,
     graphReturn: null,
   };
@@ -2780,19 +2781,32 @@
             <div>
               <div class="eyebrow">Relate console</div>
               <h3>Query the graph.</h3>
-              <p>Read-only Cypher against the same <code>${esc(storeLabel)}</code> file. Run a preset, then click a row or highlight the result in the graph.</p>
+              <p>Read-only Cypher against the same <code>${esc(storeLabel)}</code> file. Pick a preset or ask in English, edit the query, then press <b>Run</b>. Click a row or highlight the result in the graph.</p>
             </div>
             <div class="console-head-actions">
               <span class="pill">read-only</span>
               <button id="highlight-query" class="btn secondary small" type="button" disabled>Highlight in graph →</button>
             </div>
           </div>
+          <div class="nl-bar">
+            <form id="nl-form" class="nl-form">
+              <input id="nl-q" placeholder="Ask in English… e.g. which days had late screens and later sleep?" autocomplete="off" />
+              <button class="btn small" type="submit">Generate Cypher ✦</button>
+            </form>
+            <div class="nl-meta">
+              <span id="ai-status" class="badge">checking model…</span>
+              <span id="nl-note" class="note"></span>
+            </div>
+          </div>
           <div class="console-body">
             <div id="relate-queries" class="query-list"></div>
             <div class="query-output">
               <div class="query-bar">
-                <pre id="relate-cypher" class="query-cypher"></pre>
-                <button id="copy-query" class="btn ghost small" type="button">Copy</button>
+                <textarea id="relate-cypher" class="query-cypher" spellcheck="false" aria-label="Cypher query"></textarea>
+                <div class="query-bar-actions">
+                  <button id="run-query" class="btn small" type="button">Run ▶</button>
+                  <button id="copy-query" class="btn ghost small" type="button">Copy</button>
+                </div>
               </div>
               <div id="relate-meta" class="query-meta"></div>
               <div id="relate-table" class="query-table"></div>
@@ -2905,7 +2919,7 @@
     const copy = $("#copy-query");
     if (copy) {
       copy.addEventListener("click", async () => {
-        const text = $("#relate-cypher")?.textContent || "";
+        const text = $("#relate-cypher")?.value || "";
         try {
           await navigator.clipboard.writeText(text);
           copy.textContent = "Copied";
@@ -2930,6 +2944,7 @@
     bindPathExplorer();
     bindSemanticSearch();
     bindAsk();
+    bindConsole();
 
     const canvasClose = $("#relate-canvas-close");
     if (canvasClose) canvasClose.addEventListener("click", closeRelateGraph);
@@ -3007,53 +3022,160 @@
     const meta = $("#relate-meta");
     const table = $("#relate-table");
     if (!cypher) return;
-    cypher.textContent = "-- running…";
+    cypher.value = "-- running…";
     meta.textContent = "";
     table.innerHTML = "";
+    state.queryParams = {};
     try {
       const result = await api(`/api/relate/query/${encodeURIComponent(id)}`);
-      cypher.textContent = result.cypher;
-      meta.textContent = `${result.count} rows · ${result.ms} ms · read-only · ${result.title}`;
-      if (!result.rows.length) {
-        table.innerHTML = `<p class="empty" style="padding:12px">No rows.</p>`;
-        return;
-      }
-      const value = (raw) => {
-        if (raw == null) return "—";
-        if (typeof raw === "object") return JSON.stringify(raw);
-        return String(raw);
-      };
-      const rowIds = result.rows.map((row) => idsFromRows([row]));
-      table.innerHTML = `<table>
-        <thead><tr>${result.columns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead>
-        <tbody>${result.rows
-          .map(
-            (row, index) =>
-              `<tr data-row="${index}" class="${rowIds[index].length ? "clickable" : ""}">${result.columns
-                .map((column) => {
-                  const text = value(row[column]);
-                  const short = text.length > 120 ? text.slice(0, 117) + "…" : text;
-                  return `<td title="${esc(text)}">${esc(short)}</td>`;
-                })
-                .join("")}</tr>`
-          )
-          .join("")}</tbody>
-      </table>`;
-      table.querySelectorAll("tbody tr").forEach((tr) => {
-        if (!tr.classList.contains("clickable")) return;
-        tr.addEventListener("click", () => {
-          const ids = expandWithNeighbors(rowIds[Number(tr.dataset.row)]);
-          if (!ids.length) return;
-          openRelateGraph(ids, "Query row");
-        });
-      });
-      state.lastQueryResult = result;
-      const highlightButton = $("#highlight-query");
-      if (highlightButton) highlightButton.disabled = !idsFromRows(result.rows).length;
+      cypher.value = result.cypher;
+      renderQueryResult(result, `${result.title} · preset`);
     } catch (error) {
-      cypher.textContent = "-- query failed";
+      cypher.value = "-- query failed";
       meta.textContent = error.message;
     }
+  }
+
+  function renderQueryResult(result, label = "Query") {
+    const meta = $("#relate-meta");
+    const table = $("#relate-table");
+    if (!meta || !table) return;
+    meta.textContent = `${result.count} rows · ${result.returned ?? result.count} shown · ${result.ms} ms · read-only · ${label}`;
+    if (!result.rows.length) {
+      table.innerHTML = `<p class="empty" style="padding:12px">No rows.</p>`;
+      state.lastQueryResult = result;
+      const highlightButton = $("#highlight-query");
+      if (highlightButton) highlightButton.disabled = true;
+      return;
+    }
+    const value = (raw) => {
+      if (raw == null) return "—";
+      if (typeof raw === "object") return JSON.stringify(raw);
+      return String(raw);
+    };
+    const rowIds = result.rows.map((row) => idsFromRows([row]));
+    table.innerHTML = `<table>
+      <thead><tr>${result.columns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead>
+      <tbody>${result.rows
+        .map(
+          (row, index) =>
+            `<tr data-row="${index}" class="${rowIds[index].length ? "clickable" : ""}">${result.columns
+              .map((column) => {
+                const text = value(row[column]);
+                const short = text.length > 120 ? text.slice(0, 117) + "…" : text;
+                return `<td title="${esc(text)}">${esc(short)}</td>`;
+              })
+              .join("")}</tr>`
+        )
+        .join("")}</tbody>
+    </table>`;
+    table.querySelectorAll("tbody tr").forEach((tr) => {
+      if (!tr.classList.contains("clickable")) return;
+      tr.addEventListener("click", () => {
+        const ids = expandWithNeighbors(rowIds[Number(tr.dataset.row)]);
+        if (!ids.length) return;
+        openRelateGraph(ids, "Query row");
+      });
+    });
+    state.lastQueryResult = result;
+    const highlightButton = $("#highlight-query");
+    if (highlightButton) highlightButton.disabled = !idsFromRows(result.rows).length;
+  }
+
+  async function runCypher() {
+    const cypher = $("#relate-cypher");
+    const meta = $("#relate-meta");
+    if (!cypher) return;
+    const text = cypher.value.trim();
+    if (!text) return;
+    if (meta) meta.textContent = "running…";
+    try {
+      const result = await api("/api/relate/run", {
+        method: "POST",
+        body: JSON.stringify({ cypher: text, limit: 100, params: state.queryParams || {} }),
+      });
+      cypher.value = result.cypher;
+      const params = state.queryParams || {};
+      renderQueryResult(
+        result,
+        Object.keys(params).length ? "edited Cypher · stored parameters applied" : "edited Cypher"
+      );
+    } catch (error) {
+      if (meta) meta.textContent = `query failed · ${error.message}`;
+    }
+  }
+
+  async function askCypher() {
+    const input = $("#nl-q");
+    const note = $("#nl-note");
+    const status = $("#ai-status");
+    const cypher = $("#relate-cypher");
+    if (!input || !cypher) return;
+    const question = input.value.trim();
+    if (!question) return;
+    if (note) note.textContent = "asking the model…";
+    try {
+      const result = await api("/api/relate/nl", {
+        method: "POST",
+        body: JSON.stringify({ question }),
+      });
+      if (!result.ok) {
+        if (note) note.textContent = result.error || "Could not generate a query.";
+        return;
+      }
+      cypher.value = result.cypher;
+      state.queryParams = result.params || {};
+      if (note) {
+        note.textContent = result.note || `Generated by ${result.provider} · ${result.model} in ${result.ms} ms`;
+      }
+      if (status && result.source === "curated") {
+        status.textContent = "curated fallback • model unavailable";
+        status.classList.remove("teal");
+        status.classList.add("amber");
+      }
+      await runCypher();
+    } catch (error) {
+      if (note) note.textContent = `generation failed · ${error.message}`;
+    }
+  }
+
+  function bindConsole() {
+    const run = $("#run-query");
+    if (run) run.addEventListener("click", runCypher);
+    const form = $("#nl-form");
+    if (form)
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        askCypher();
+      });
+    const cypher = $("#relate-cypher");
+    if (cypher)
+      cypher.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+          event.preventDefault();
+          runCypher();
+        }
+      });
+    const status = $("#ai-status");
+    if (!status) return;
+    api("/api/ai/status")
+      .then((value) => {
+        if (value.available) {
+          status.textContent = `OpenCode reachable · ${value.provider} / ${value.model}`;
+          status.classList.remove("amber");
+          status.classList.add("teal");
+          status.title = "The endpoint answered. A generation can still fail if its credentials expired; the console then falls back to a curated query.";
+        } else {
+          status.textContent = "AI unavailable · curated fallback";
+          status.classList.remove("teal");
+          status.classList.add("amber");
+          status.title = value.reason || "";
+        }
+      })
+      .catch(() => {
+        status.textContent = "AI status unknown";
+        status.classList.add("amber");
+      });
   }
 
   /* ---------------- load ---------------- */

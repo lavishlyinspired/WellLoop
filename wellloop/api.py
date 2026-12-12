@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 from contextlib import asynccontextmanager
@@ -14,7 +15,7 @@ from fastapi.responses import PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analytics, ask, experiments, importing, pdf, relate_queries
+from . import analytics, ask, ai, experiments, importing, pdf, relate_queries
 from .config import get_settings
 from .seed import build_demo
 from .store import Store
@@ -82,6 +83,16 @@ class ImportIn(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=2, max_length=500)
     intent: str | None = None
+
+
+class CypherQuestionIn(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+
+
+class CypherRunIn(BaseModel):
+    cypher: str = Field(min_length=2, max_length=4000)
+    limit: int = Field(default=50, ge=1, le=200)
+    params: dict | None = None
 
 
 def _store() -> Store:
@@ -507,6 +518,29 @@ async def relate_query_run(query_id: str) -> dict:
 @app.get("/api/relate/path")
 async def relate_path(from_id: str, to_id: str) -> dict:
     return analytics.shortest_path(_store()._conn, from_id, to_id)
+
+
+@app.get("/api/ai/status")
+async def ai_status() -> dict:
+    return await asyncio.to_thread(ai.status, app.state.settings)
+
+
+@app.post("/api/relate/nl")
+async def relate_nl(body: CypherQuestionIn) -> dict:
+    # The network call runs in a worker; the Relate fallback stays on this
+    # thread because Relate connections are thread-affine.
+    model = await asyncio.to_thread(ai.model_cypher, body.question, app.state.settings)
+    if model.get("ok"):
+        return model
+    return ai.curated_for(_store()._conn, _person(), body.question, model.get("error", ""))
+
+
+@app.post("/api/relate/run")
+async def relate_run(body: CypherRunIn) -> dict:
+    try:
+        return ai.run(_store()._conn, body.cypher, body.limit, body.params)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/export/experiment/{experiment_id}.md", response_class=PlainTextResponse)

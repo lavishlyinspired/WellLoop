@@ -16,6 +16,7 @@ Browser
 FastAPI (one process owns the store)
   ├── deterministic analytics + guardrails
   ├── Ask the Graph intent routing and query execution
+  ├── plain-English → read-only Cypher (optional OpenCode, validated)
   ├── experiment lifecycle
   ├── graph payload for the views
   ├── whitelisted Relate query presets

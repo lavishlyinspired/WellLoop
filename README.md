@@ -240,6 +240,14 @@ Every result shows the **plain-language answer**, its **evidence cards**, the
 button that highlights the same nodes in the inline graph. Nothing is
 hardcoded: change the store, and the answer changes.
 
+The **Relate console** is live too. Pick a preset, or type a question under
+**Ask in English**; an OpenCode model proposes one read-only query, the backend
+validates it, fills the editor, and runs it when you press **Run**. You can edit
+the Cypher yourself (`Ctrl`/`Cmd`+`Enter` also runs it). If no model is
+available, the console falls back to a curated query and labels the fallback.
+The read-only guard rejects `CREATE`, `MERGE`, `SET`, `DELETE`, `DROP`, `LOAD`
+and multiple statements before anything reaches the store.
+
 ### The LLM layer is optional
 
 With no key, all of the above still works. The answer, the numbers, the Cypher
@@ -259,6 +267,12 @@ OPENAI_API_KEY=...
 
 Judges do not need a key. `tests/test_demo.py` asserts that `/api/ask` returns
 real Cypher and works with the LLM disabled.
+
+The console's **Ask in English** uses OpenCode rather than the prose layer.
+Start a local server (`opencode serve --port 4096`) or set
+`OPENCODE_BASE_URL` plus `opencodeapi` for the Console API. Without either, the
+console still generates a curated, real query and says that the model was
+unavailable. See [`.env.example`](.env.example).
 
 ## Bring your own days
 
