@@ -9,11 +9,11 @@ WellLoop is deployed on the existing `graphowl-demo` micro:
 
 | Item | Value |
 |---|---|
-| Public URL | <http://140.245.247.205:8088/> |
+| Public URL | <https://wellloop.graphowl.app/> · <https://wellloop.graphowl.app/try/> |
 | Host | `graphowl-demo`, `VM.Standard.E2.1.Micro` (1 GB RAM) |
 | Path | `/home/ubuntu/wellloop` |
 | Process | `systemd` unit `wellloop.service` |
-| Port | `8088` (already allowed in the OCI security list) |
+| Port | `127.0.0.1:8088` (not exposed directly) |
 | Store | `examples/demo.rl` (embedded Relate, read-write) |
 
 Space check: `/` has **21 GB free** (45 GB total, 55% used). RAM is the tight
@@ -52,8 +52,24 @@ want it to survive logout.
 
 ## Public exposure
 
-The host firewall (`iptables`) accepts only SSH and, now, 8088; the OCI security
-list already allowed 8088. Other ports are reachable only through the Cloudflare
-tunnel that serves `demo.graphowl.app` (`/home/ubuntu/.cloudflared/config.yml`).
-Adding a `wellloop.graphowl.app` route needs a Cloudflare DNS record for the
-tunnel, which is not in this repository.
+`wellloop.graphowl.app` is a hostname on the existing `graphowl-demo` Cloudflare
+tunnel (`/home/ubuntu/.cloudflared/config.yml`):
+
+```yaml
+ingress:
+  - hostname: demo.graphowl.app
+    service: http://localhost:8081
+  - hostname: wellloop.graphowl.app
+    service: http://localhost:8088
+  - service: http_status:404
+```
+
+The CNAME was created with `cloudflared tunnel route dns graphowl-demo
+wellloop.graphowl.app`, which uses the VM's `~/.cloudflared/cert.pem`; no API
+token is involved. The unit binds `127.0.0.1:8088` and the host firewall does
+not accept 8088, so the HTTPS tunnel is the only public path. `/try` and
+`/demo` redirect to their trailing-slash directories.
+
+The model layer is local to the development machine, so the public instance
+returns the deterministic answer and a curated query, and labels the model as
+unavailable. A valid OpenCode key would enable the prose rewrite there too.

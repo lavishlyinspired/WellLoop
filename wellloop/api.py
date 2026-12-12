@@ -11,7 +11,7 @@ from typing import Literal
 from datetime import date
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse, Response
+from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -43,6 +43,15 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def slash_redirects(request, call_next):
+    """Send /try and /demo to their trailing-slash directories."""
+    path = request.url.path
+    if path in ("/try", "/demo"):
+        return RedirectResponse(path + "/", status_code=308)
+    return await call_next(request)
 
 
 @app.middleware("http")

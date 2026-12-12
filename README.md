@@ -26,6 +26,7 @@ Choose a path:
 | Time | What to do |
 |---|---|
 | **30 seconds** | Open the [zero-install 3D graph](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html). Click a Day, a habit or the experiment. |
+| **Hosted** | <https://wellloop.graphowl.app/> — the full server on one embedded `.rl` (synthetic data). |
 | **2 minutes** | [Query the sample graph in the browser](https://lavishlyinspired.github.io/WellLoop/try/) (Relate WASM), or run `make setup && make demo` and use **Ask the Graph**. |
 | **5 minutes** | [`START_HERE.md`](START_HERE.md): copy-paste `relate query` commands against the committed `.rl`, then `make verify`. |
 | **10 minutes** | [`JUDGES.md`](JUDGES.md): the 1/5/15-minute paths and the rubric map. |

@@ -9,7 +9,7 @@ Group=ubuntu
 WorkingDirectory=/home/ubuntu/wellloop
 Environment=PYTHONUNBUFFERED=1
 Environment=WELLLOOP_DB=/home/ubuntu/wellloop/examples/demo.rl
-ExecStart=/home/ubuntu/wellloop/.venv/bin/python -m uvicorn wellloop.api:app --host 0.0.0.0 --port 8088
+ExecStart=/home/ubuntu/wellloop/.venv/bin/python -m uvicorn wellloop.api:app --host 127.0.0.1 --port 8088
 Restart=on-failure
 RestartSec=3
 MemoryHigh=350M
