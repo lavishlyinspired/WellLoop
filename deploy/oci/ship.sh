@@ -21,6 +21,11 @@ echo "== syncing $HERE -> $VM:$DEST"
 rsync -az \
   --exclude .git --exclude .venv --exclude artifacts --exclude node_modules \
   --exclude __pycache__ --exclude .env \
+  --exclude '*.rl.v1-backup' \
+  --exclude 'WellLoop_2.0_*.md' --exclude 'WellLoop_Neo4j_*.md' \
+  --exclude 'WellLoop_Redesign*' --exclude 'wellloop-run-refined.html' \
+  --exclude 'notes.md' --exclude 'llmnotes.md' \
+  --exclude 'lekhaai.png' --exclude 'mobile app.png' \
   -e "ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new" \
   "$HERE/" "$VM:$DEST/"
 
