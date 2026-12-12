@@ -9,3 +9,14 @@ examples/demo-dir/
 *.rl-wal
 *.rl-shm
 *.rl.v1-backup
+
+# internal planning and scratch material, kept locally but not part of the submission
+HACKATHON_PLAN.md
+WellLoop_Neo4j_Relate_Hackathon_Blueprint.md
+WellLoop_2.0_Agentic_Wellness_Intelligence_Plan.md
+WellLoop_Redesign*
+wellloop-run-refined.html
+notes.md
+llmnotes.md
+lekhaai.png
+mobile app.png
