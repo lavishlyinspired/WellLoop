@@ -2676,6 +2676,52 @@
       });
   }
 
+  function renderAgentResult(data) {
+    const result = $("#ask-result");
+    if (!result) return;
+    const answer = data.answer || {};
+    const claims = data.claims || [];
+    const kinds = [...new Set(claims.map((claim) => claim.kind))];
+    const steps = (data.steps || [])
+      .map((step) => `${step.ok ? "ok " : "err"} ${step.tool} ${step.ms == null ? "" : step.ms + " ms"}`)
+      .join("\n");
+    const count = (value) => {
+      if (value == null) return "—";
+      if (typeof value === "object") return String(Object.values(value).reduce((sum, item) => sum + Number(item || 0), 0));
+      return String(value);
+    };
+    result.hidden = false;
+    result.innerHTML = `
+      <div class="ask-answer">
+        <div class="ask-answer-head">
+          <div>
+            <span class="badge indigo">${esc(data.framework || "agent")}${kinds.length ? " · " + esc(kinds.join(" + ")) : ""}</span>
+            <h3>${esc(answer.title || "Investigation")}</h3>
+          </div>
+          <span class="mono">${data.budget ? data.budget.stepsUsed : 0} tools · ${Math.round(data.ms || 0)} ms</span>
+        </div>
+        <div class="ask-prose"><p>${esc(answer.summary || "")}</p></div>
+        ${
+          claims.length
+            ? `<div class="ask-facts">${claims
+                .map(
+                  (claim) => `<div class="ask-fact"><span>${esc(claim.kind)}</span><b>${esc(
+                    claim.nText || count(claim.n)
+                  )}</b><small>${esc(
+                    (claim.sources || []).length ? `${claim.sources.length} source dates` : "no source dates"
+                  )}</small></div>`
+                )
+                .join("")}</div>`
+            : ""
+        }
+        <div class="ask-prose"><p><b>What this does not show.</b> ${esc((answer.limits || []).join(" · "))}</p></div>
+        <p class="note">${esc(answer.next || "")}</p>
+        <details class="ask-query"><summary><b>Tool trace</b><span>${(data.steps || []).length} calls</span></summary><pre>${esc(
+          steps
+        )}</pre></details>
+      </div>`;
+  }
+
   function bindAsk() {
     const form = $("#ask-form");
     const input = $("#ask-q");
@@ -2690,22 +2736,29 @@
         return;
       }
       input.value = text;
+      // Suggestion chips carry an intent (fast, curated). Free text goes to the
+      // investigation agent, which picks and sequences the tools itself.
+      const usesAgent = !intent;
       const result = $("#ask-result");
       const button = form.querySelector('button[type="submit"]');
       const label = button ? button.textContent : "";
       if (button) {
         button.disabled = true;
-        button.textContent = "Reading…";
+        button.textContent = usesAgent ? "Investigating…" : "Reading…";
       }
       if (result) {
         result.hidden = false;
         const startedAt = Date.now();
+        const title = usesAgent ? "Planning an investigation…" : "Reading the graph…";
+        const detail = usesAgent
+          ? "Selecting read-only tools, then computing the answer"
+          : "Running read-only Cypher and computing the answer";
         result.innerHTML = `
           <div class="ask-loading" role="status" aria-live="polite">
             <span class="spinner" aria-hidden="true"></span>
             <div>
-              <b>Reading the graph…</b>
-              <small id="ask-loading-note">Running read-only Cypher and computing the answer · 0s</small>
+              <b>${title}</b>
+              <small id="ask-loading-note">${detail} · 0s</small>
             </div>
           </div>`;
         result.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2713,16 +2766,22 @@
           const note = $("#ask-loading-note");
           if (note) {
             const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-            note.textContent = `Running read-only Cypher and computing the answer · ${seconds}s`;
+            note.textContent = `${detail} · ${seconds}s`;
           }
         }, 400);
       }
       try {
-        const data = await api("/api/ask", {
-          method: "POST",
-          body: JSON.stringify({ question: text, intent: intent || null }),
-        });
-        renderAskResult(data);
+        const data = usesAgent
+          ? await api("/api/agent/investigate", {
+              method: "POST",
+              body: JSON.stringify({ question: text }),
+            })
+          : await api("/api/ask", {
+              method: "POST",
+              body: JSON.stringify({ question: text, intent }),
+            });
+        if (usesAgent) renderAgentResult(data);
+        else renderAskResult(data);
         if (result) result.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (error) {
         if (result) result.innerHTML = `<p class="error">${esc(error.message)}</p>`;
@@ -2912,9 +2971,10 @@
           </div>
           <div class="ask-panel" data-ask-panel="ask">
             <form class="ask-form" id="ask-form">
-              <input id="ask-q" placeholder="e.g. Why was my sleep worse on 2026-12-07?" autocomplete="off" />
+              <input id="ask-q" placeholder="Ask anything — e.g. why has my energy been declining?" autocomplete="off" />
               <button class="btn" type="submit">Investigate →</button>
             </form>
+            <p class="note" style="margin-top:8px">Free text runs a bounded investigation; the suggestions below are curated fast paths.</p>
             <div class="ask-suggestions" id="ask-suggestions"><span class="note">Loading suggested questions…</span></div>
             <div id="ask-result" class="ask-result" hidden></div>
           </div>
@@ -2942,7 +3002,6 @@
               <div id="relate-meta" class="query-meta"></div>
               <div id="relate-table" class="query-table"></div>
             </div>
-          </div>
           </div>
         </div>
       </div>

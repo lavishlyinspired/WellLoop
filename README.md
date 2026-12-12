@@ -196,6 +196,25 @@ explicitly out of scope.
 | Query it live in the app | whitelisted read-only Cypher presets with real rows and timing | `/api/relate/query/{id}`, `wellloop/relate_queries.py` |
 | Ask a question and get evidence | intent routing + real Cypher + Python statistics + exact query and timing | `/api/ask`, `wellloop/ask.py` |
 
+## Agentic investigation (2.0, phase 1)
+
+Ask can run an open-ended investigation instead of only the curated intents:
+
+```bash
+curl -s -X POST localhost:8000/api/agent/investigate -H 'content-type: application/json' \
+  -d '{"question":"Why has my energy been declining?"}' \
+  | jq '{framework, windowDays, steps: [.steps[].tool], summary: .answer.summary}'
+```
+
+A bounded LangGraph workflow plans with the versioned read-only tools in
+`wellloop/tools/`, checks sample size and confounders, and returns claims with
+kinds, source dates and limits — or says the graph cannot support a conclusion.
+No tool can write; experiment design returns a proposal that needs approval.
+`GET /api/agent/tools` lists the contracts. In the UI there is one **Ask** box:
+free text runs the agent, while the suggestion chips keep their curated,
+deterministic fast paths. [`docs/AGENT_DESIGN.md`](docs/AGENT_DESIGN.md) covers
+the workflow, budgets and what remains on the 2.0 roadmap.
+
 ## Quick start
 
 ```bash

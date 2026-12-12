@@ -25,7 +25,7 @@ rsync -az \
   "$HERE/" "$VM:$DEST/"
 
 echo "== dependencies"
-$SSH "$VM" "cd $DEST && test -d .venv || python3 -m venv .venv; .venv/bin/pip install -q -e ."
+$SSH "$VM" "cd $DEST && test -d .venv || python3 -m venv .venv; .venv/bin/pip install -q -e '.[agent]'"
 
 echo "== service"
 $SCP "$HERE/deploy/oci/wellloop.service" "$VM:/tmp/wellloop.service" >/dev/null

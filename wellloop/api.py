@@ -16,7 +16,18 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analytics, ask, ai, experiments, graph_export, importing, pdf, relate_queries
+from . import (
+    agents,
+    ai,
+    analytics,
+    ask,
+    experiments,
+    graph_export,
+    importing,
+    pdf,
+    relate_queries,
+    tools,
+)
 from .config import get_settings
 from .seed import build_demo
 from .store import Store
@@ -497,6 +508,32 @@ async def ask_graph(body: AskIn) -> dict:
         body.intent,
         settings=app.state.settings,
     )
+
+
+class InvestigateIn(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+    model: bool = False
+
+
+@app.get("/api/agent/tools")
+async def agent_tools() -> list[dict]:
+    """The versioned tool contracts the agent is allowed to use."""
+    return tools.catalog()
+
+
+@app.post("/api/agent/investigate")
+async def agent_investigate(body: InvestigateIn) -> dict:
+    """Run one bounded investigation. Read-only; every claim carries its evidence.
+
+    This stays ``async`` on purpose: Relate connections are thread-affine, and a
+    sync endpoint would run in the threadpool and lose the connection.
+    """
+    provider = None
+    if body.model:
+        from .providers.opencode import OpenCodeProvider
+
+        provider = OpenCodeProvider(app.state.settings)
+    return agents.investigate(_store(), _person(), body.question, provider=provider)
 
 
 @app.get("/api/search")
