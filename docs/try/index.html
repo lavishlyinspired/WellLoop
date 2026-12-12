@@ -4,6 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>WellLoop — try the graph in your browser</title>
+<script>
+  // The standalone GitHub Pages copy duplicates the app's own /run page. On
+  // Pages it redirects; served by the app (the same file at /run/) it runs.
+  if (location.hostname.endsWith("github.io")) {
+    location.replace("https://wellloop.graphowl.app/#run");
+  }
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%236656c9'/%3E%3Cpath%20d='M8%2011l4%2010%204-7%204%207%204-10'%20stroke='%23fff'%20stroke-width='2.5'%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>
   :root {
@@ -82,7 +89,13 @@
     border: 1px solid #2e2939; border-radius: 13px; padding: 13px 14px;
     background: #302d3a; color: #f8f3ff; font: 11.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
   }
-  .meta { display: flex; justify-content: space-between; gap: 12px; font-size: 10.5px; color: var(--muted); margin-bottom: 10px; }
+  .meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 10.5px; color: var(--muted); margin-bottom: 10px; }
+  .meta-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .meta-left b { font-weight: 600; color: #4a4458; white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #5cc4b0; flex: 0 0 auto; }
+  .dot.bad { background: #d0617a; }
+  .result th.num, .result td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .preset.edited button { border-color: #e0d3f7; background: #faf7ff; }
   .error { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff5f7; border: 1px solid #f2d3da; color: #a3485c; font-size: 11.5px; white-space: pre-wrap; }
   .result { flex: 1 1 auto; min-height: 0; overflow: auto; margin-top: 6px; border-top: 1px solid var(--line); }
   .result table { border-collapse: separate; border-spacing: 0; }
@@ -157,6 +170,7 @@
         <div class="console-head">
           <div class="console-title"><h2>Cypher</h2><span id="source-badge" class="badge" hidden>live store</span></div>
           <div class="toolbar">
+            <button class="tool" id="reset" type="button" hidden title="Restore the preset's query">Reset</button>
             <button class="tool" id="copy" type="button">Copy</button>
             <button class="tool" id="csv" type="button" disabled>CSV</button>
             <button class="tool" id="share" type="button">Share</button>
@@ -164,7 +178,10 @@
           </div>
         </div>
         <textarea id="cypher" spellcheck="false" aria-label="Cypher query"></textarea>
-        <div class="meta"><span id="elapsed" aria-live="polite">Ready.</span><span id="source"></span></div>
+        <div class="meta">
+          <span class="meta-left"><i class="dot" id="status-dot"></i><b id="preset-name">Ready</b><span id="elapsed" aria-live="polite">pick a preset to see timing</span></span>
+          <span id="source"></span>
+        </div>
         <div id="error" class="error" hidden></div>
         <div id="result" class="result"><p class="empty-hint">Pick a preset or write Cypher, then press <kbd>⌘</kbd> <kbd>↵</kbd>.</p></div>
       </section>
@@ -231,6 +248,8 @@
   function showError(message, ms) {
     lastResult = null;
     if (csvButton) csvButton.disabled = true;
+    const dot = $("status-dot");
+    if (dot) dot.className = "dot bad";
     $("error").hidden = false;
     $("error").textContent = message;
     $("result").replaceChildren();
@@ -239,6 +258,8 @@
 
   function render(result, ms) {
     $("error").hidden = true;
+    const dot = $("status-dot");
+    if (dot) dot.className = "dot";
     lastResult = result;
     if (csvButton) csvButton.disabled = !(result.rows || []).length;
     const out = $("result");
@@ -258,16 +279,26 @@
     }
     const table = document.createElement("table");
     const head = table.createTHead().insertRow();
+    const numeric = new Set(
+      result.columns.filter((column) =>
+        rows.every((row) => row[column] === null || typeof row[column] === "number")
+      )
+    );
     for (const column of result.columns) {
       const th = document.createElement("th");
       th.scope = "col";
       th.textContent = column;
+      if (numeric.has(column)) th.classList.add("num");
       head.append(th);
     }
     const body = table.createTBody();
     for (const row of rows) {
       const tr = body.insertRow();
-      for (const column of result.columns) tr.insertCell().append(cell(row[column]));
+      for (const column of result.columns) {
+        const td = tr.insertCell();
+        if (numeric.has(column)) td.classList.add("num");
+        td.append(cell(row[column]));
+      }
     }
     out.append(table);
   }
@@ -294,6 +325,16 @@
     }
   }
 
+  function updateDirty() {
+    const dirty = Boolean(active) && editor.value.trim() !== active.cypher.trim();
+    const reset = $("reset");
+    if (reset) reset.hidden = !dirty;
+    const name = $("preset-name");
+    if (name) name.textContent = active ? `${active.title}${dirty ? " · edited" : ""}` : "Custom query";
+    const item = document.querySelector(".preset.active");
+    if (item) item.classList.toggle("edited", dirty);
+  }
+
   function activate(preset, run = false) {
     active = preset;
     editor.value = preset.cypher;
@@ -301,6 +342,7 @@
     document.querySelectorAll(".preset").forEach((item) => {
       item.classList.toggle("active", item.dataset.id === preset.id);
     });
+    updateDirty();
     if (run) execute();
   }
 
@@ -346,6 +388,16 @@
   }
 
   runButton.addEventListener("click", execute);
+  editor.addEventListener("input", updateDirty);
+  const resetButton = $("reset");
+  if (resetButton)
+    resetButton.addEventListener("click", () => {
+      if (!active) return;
+      editor.value = active.cypher;
+      currentParams = active.params || null;
+      updateDirty();
+      execute();
+    });
   editor.addEventListener("keydown", (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
       event.preventDefault();
