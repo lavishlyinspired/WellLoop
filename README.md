@@ -11,6 +11,22 @@ and evaluates the result with the evidence path attached.
 Not a wearable dashboard. Not a medical device. Not a chatbot floating above
 your data.
 
+## Demo
+
+[![WellLoop demo: Ask the Graph, the answer, the evidence and the exact Cypher](docs/images/demo-preview.gif)](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4)
+
+**▶ [Watch the 65-second narrated demo](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4)** · [MP4 in the repository](docs/demo/wellloop-demo.mp4).
+Captions are burned in; the voice-over is synthesized locally with macOS `say`.
+
+Choose a path:
+
+| Time | What to do |
+|---|---|
+| **30 seconds** | Open the [zero-install 3D graph](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html). Click a Day, a habit or the experiment. |
+| **2 minutes** | [Query the sample graph in the browser](https://lavishlyinspired.github.io/WellLoop/try/) (Relate WASM), or run `make setup && make demo` and use **Ask the Graph**. |
+| **5 minutes** | [`START_HERE.md`](START_HERE.md): copy-paste `relate query` commands against the committed `.rl`, then `make verify`. |
+| **10 minutes** | [`JUDGES.md`](JUDGES.md): the 1/5/15-minute paths and the rubric map. |
+
 > **For judges — 1 minute.** [`JUDGES.md`](JUDGES.md) has the 1 / 5 / 15-minute
 > paths and a rubric map. Open the live 3D graph at
 > <https://lavishlyinspired.github.io/WellLoop/> (or the committed
@@ -69,7 +85,7 @@ change, and stores the result and its evidence path in the graph.
 
 | Relate console | Live graph inside Relate |
 |---|---|
-| ![Read-only Cypher presets with live results and timing](docs/images/console.png) | ![Clicking a query row opens the graph canvas beside the console](docs/images/relate-inline.png) |
+| ![Editable Cypher with a Run button, Ask in English and live results](docs/images/console.png) | ![Clicking a query row opens the graph canvas beside the console](docs/images/relate-inline.png) |
 
 | Ask the Graph |
 |---|

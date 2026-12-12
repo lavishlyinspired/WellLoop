@@ -120,6 +120,7 @@
     .section-head p { margin: 6px 0 0; color: var(--muted); max-width: 620px; font-size: 14px; }
 
     .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .demo-video { display: block; width: 100%; max-height: 72vh; border-radius: 18px; background: #000; box-shadow: var(--shadow); }
     .feature {
       background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
       padding: 22px; box-shadow: var(--shadow);
@@ -245,6 +246,20 @@
             <div class="stat"><span>Relationship types</span><b>25</b></div>
           </div>
         </aside>
+      </section>
+
+      <section class="block" id="watch">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Demo</div>
+            <h2>See the loop in 65 seconds.</h2>
+            <p>Narrated and captioned: Today, Evidence, Experiments, Journal, Ask the Graph and the 3D graph.</p>
+          </div>
+        </div>
+        <video class="demo-video" controls playsinline preload="metadata" poster="images/demo-poster.jpg">
+          <source src="demo/wellloop-demo.mp4" type="video/mp4" />
+          <a href="demo/wellloop-demo.mp4">Download the demo video</a>
+        </video>
       </section>
 
       <section class="block" id="features">

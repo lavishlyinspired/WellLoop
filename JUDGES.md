@@ -127,7 +127,7 @@ relate serve --mcp stdio --database examples/demo.rl --read-only
 | Criterion | Where to look |
 |---|---|
 | **Relate and connected context (30)** | **Relate** page: **Ask the Graph** (answer + exact Cypher + timing + graph highlight), plus presets for labels, next-day sleep, phase comparison, evidence lineage, confounders, untested hypotheses, full-text search and provenance. The README's *Where Relate does the work* table names the code for each. |
-| Functionality and completeness (25) | The whole loop works: pattern → experiment → locked plan → check-ins → evaluation → evidence path, plus a filterable Journal, CSV/JSON import and a PDF/CSV/Markdown report. `make test` (12 tests) and `make verify` (content-reproducible store). |
+| Functionality and completeness (25) | The whole loop works: pattern → experiment → locked plan → check-ins → evaluation → evidence path, plus a filterable Journal, CSV/JSON import and a PDF/CSV/Markdown report. `make test` (14 tests) and `make verify` (content-reproducible store). |
 | Usefulness (20) | A person with weeks of sleep and habit data who wants to test one behaviour without becoming an analyst. The result is honest about sample size, missing days and confounders; CSV/JSON import brings their own days into the same graph. |
 | Documentation and reproducibility (15) | This page, the [README](README.md), [START_HERE.md](START_HERE.md), a committed `.rl` store, one-command setup, CI, and a zero-install 3D export. |
 | Creativity (10) | An N-of-1 experiment engine as a graph, and **Ask the Graph**: six question intents that each run a real traversal and return their evidence. The plan, phases, check-ins, result and evidence path are all nodes and edges. |
