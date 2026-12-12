@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>WellLoop — a personal wellness graph on Relate</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%236656c9'/%3E%3Cpath%20d='M8%2011l4%2010%204-7%204%207%204-10'%20stroke='%23fff'%20stroke-width='2.5'%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E" />
   <meta name="description" content="WellLoop connects sleep, habits and energy in one embedded Neo4j Relate graph, runs small N-of-1 experiments and stores each result with its evidence path." />
   <meta property="og:title" content="WellLoop — a personal wellness graph on Relate" />
   <meta property="og:description" content="A calm wellness app whose intelligence is one local Relate graph. Explore it in 3D or query it in your browser." />
@@ -207,8 +208,8 @@
         <a href="#features">What it is</a>
         <a href="#screens">Screens</a>
         <a href="#judges">For judges</a>
-        <a href="try/">Run queries</a>
-        <a class="solid" href="demo/wellloop-3d.html">Open the 3D graph →</a>
+        <a href="https://wellloop.graphowl.app/#run">Run queries</a>
+        <a class="solid" href="https://wellloop.graphowl.app/#graph">Open the 3D graph →</a>
       </nav>
     </div>
   </header>
@@ -225,16 +226,17 @@
             keeps the result attached to the exact days behind it — traversable, not a table.
           </p>
           <div class="ctas">
-            <a class="btn primary" href="demo/wellloop-3d.html">
+            <a class="btn primary" href="https://wellloop.graphowl.app/#graph">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
               Explore the 3D graph
             </a>
-            <a class="btn" href="try/">
+            <a class="btn" href="https://wellloop.graphowl.app/#run">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l11 7.5-11 7.5z"/></svg>
               Run Relate in your browser
             </a>
             <a class="btn" href="https://github.com/lavishlyinspired/WellLoop">Source</a>
           </div>
+          <p class="lead" style="margin-top:14px;font-size:14px">Live app on OCI: <a href="https://wellloop.graphowl.app/">wellloop.graphowl.app</a> · offline fallbacks: <a href="demo/wellloop-3d.html">static 3D export</a>, <a href="try/">WASM demo</a>.</p>
         </div>
         <aside class="hero-card" aria-label="Store at a glance">
           <span class="pulse"><i></i>Live committed store</span>
@@ -260,6 +262,7 @@
           <source src="demo/wellloop-demo.mp4" type="video/mp4" />
           <a href="demo/wellloop-demo.mp4">Download the demo video</a>
         </video>
+        <p style="margin-top:12px;font-size:14px">Also on <a href="https://youtu.be/4HCnAL-tGCc">YouTube ↗</a>.</p>
       </section>
 
       <section class="block" id="features">
@@ -338,14 +341,16 @@
           <article class="eval-card">
             <span>30 seconds</span>
             <h3>See the graph</h3>
-            <p>Open the zero-install 3D view. Click a Day, a habit or the experiment: the inspector lists properties and every relationship.</p>
-            <a href="demo/wellloop-3d.html">Open the 3D graph →</a>
+            <p>Open the live 3D view. Click a Day, a habit or the experiment: the inspector lists properties and every relationship.</p>
+            <a href="https://wellloop.graphowl.app/#graph">Open the 3D graph →</a>
+            <br /><a href="demo/wellloop-3d.html" style="font-size:12px">or the static export (offline)</a>
           </article>
           <article class="eval-card">
             <span>2 minutes</span>
             <h3>Question it</h3>
-            <p>Run a read-only preset in the browser, or ask the app a question and get the answer, the evidence cards, the exact Cypher and its timing.</p>
-            <a href="try/">Query the sample graph →</a>
+            <p>Ask the live app a question and get the answer, the evidence cards, the exact Cypher and its timing — or run a read-only preset yourself.</p>
+            <a href="https://wellloop.graphowl.app/#relate">Ask the live app →</a>
+            <br /><a href="https://wellloop.graphowl.app/#run" style="font-size:12px">run a preset in the browser</a>
           </article>
           <article class="eval-card">
             <span>5 minutes</span>
@@ -369,18 +374,30 @@
             <h2>See Relate do the work in 60 seconds.</h2>
           </div>
         </div>
+        <div class="ctas" style="margin:-4px 0 20px">
+          <a class="btn primary" href="https://wellloop.graphowl.app/#relate">Open the live app → Ask the Graph</a>
+          <a class="btn" href="https://wellloop.graphowl.app/#graph">Live 3D graph</a>
+          <a class="btn" href="https://wellloop.graphowl.app/#run">Run queries</a>
+        </div>
+        <p class="lead" style="margin:0 0 22px;font-size:14px">
+          Running on an Oracle Cloud free-tier micro at <code>wellloop.graphowl.app</code>. Relate mode is a <b>single file</b> (<code>examples/demo.rl</code>, committed). If the instance is asleep, use the <a href="demo/wellloop-3d.html">static 3D export</a> or run it locally below.
+        </p>
         <div class="steps">
           <div class="step">
-            <b>Open the 3D graph</b>
-            <p>No install, no server. Click any node to inspect it; connections drill down and the inspector lists every edge.</p>
+            <b>Open the live app</b>
+            <p>Every page is served by Relate. The <a href="https://wellloop.graphowl.app/#graph">3D timeline</a> is the whole store; click a Day, a habit or the experiment and the inspector lists every edge.</p>
           </div>
           <div class="step">
-            <b>Run a query</b>
-            <p>On the <a href="try/">WASM page</a>, run a preset such as <em>Evidence lineage</em> or semantic search, then edit the Cypher yourself.</p>
+            <b>Ask a question</b>
+            <p>In <a href="https://wellloop.graphowl.app/#relate">Relate → Ask the Graph</a>, pick a suggested question: answer, evidence cards, the exact Cypher, its timing and a one-click graph highlight.</p>
+          </div>
+          <div class="step">
+            <b>Run your own Cypher</b>
+            <p>On the <a href="https://wellloop.graphowl.app/#run">Run page</a> the same store loads into Relate WebAssembly in the tab; run a preset such as <em>Evidence lineage</em>, then edit the Cypher yourself.</p>
           </div>
           <div class="step">
             <b>Run the app locally</b>
-            <p><code>make setup && make demo</code> then open <code>localhost:8000</code>. Open <b>Relate</b> and press a suggested question in <b>Ask the Graph</b>: you get the answer, the exact Cypher, the timing and a graph highlight. Each experiment also previews and downloads a PDF report.</p>
+            <p><code>make setup && make demo</code> then open <code>localhost:8000</code> (no <code>uv</code>? the README has the <code>venv</code> + <code>pip</code> equivalent). Open <b>Relate</b> and press a suggested question in <b>Ask the Graph</b>: you get the answer, the exact Cypher, the timing and a graph highlight. Each experiment also previews and downloads a PDF report.</p>
           </div>
         </div>
 

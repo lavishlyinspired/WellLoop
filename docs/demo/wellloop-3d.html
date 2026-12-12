@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>WellLoop — 3D experiment graph</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%236656c9'/%3E%3Cpath%20d='M8%2011l4%2010%204-7%204%207%204-10'%20stroke='%23fff'%20stroke-width='2.5'%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden;
     background: linear-gradient(160deg,#fbf9ff 0%,#f4effa 55%,#eef3ff 100%); }
@@ -15,6 +16,15 @@
     font: 700 12px/1 Inter, ui-sans-serif, system-ui, sans-serif;
     box-shadow: 0 12px 30px rgba(68,54,100,.14); backdrop-filter: blur(10px); }
   .wl-back:hover { color: #5a4bb0; border-color: #cfc0f2; }
+  .wl-live { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30;
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px;
+    border-radius: 999px; background: rgba(255,253,253,.96); border: 1px solid #e7e0f0;
+    color: #4a4458; font: 600 12px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+    box-shadow: 0 12px 30px rgba(68,54,100,.14); backdrop-filter: blur(10px); }
+  .wl-live a { color: #6656c9; font-weight: 700; text-decoration: none; }
+  .wl-live button { font: inherit; border: 0; background: #efe9fb; color: #5a4bb0;
+    padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+  .wl-live[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -1447,6 +1457,29 @@ Cf.readability=function(e,t){var i=Cf(e),n=Cf(t);return(Math.max(i.getLuminance(
     layout: "timeline",
     source: "examples/demo.rl"
   });
+</script>
+<div class="wl-live" id="wl-live" hidden>
+  <span>Static snapshot.</span>
+  <a href="https://wellloop.graphowl.app/#graph">Open the live graph →</a>
+  <button type="button" id="wl-stay">Stay here</button>
+</div>
+<script>
+(function () {
+  var live = "https://wellloop.graphowl.app/#graph";
+  var bar = document.getElementById("wl-live");
+  var timer = 0;
+  bar.hidden = false;
+  document.getElementById("wl-stay").addEventListener("click", function () {
+    clearTimeout(timer);
+    bar.hidden = true;
+  });
+  bar.querySelector("a").addEventListener("click", function () { clearTimeout(timer); });
+  fetch("https://wellloop.graphowl.app/api/health", { mode: "no-cors", cache: "no-store" })
+    .then(function () { timer = setTimeout(function () { location.href = live; }, 3500); })
+    .catch(function () {
+      bar.querySelector("span").textContent = "Live app unreachable — static snapshot.";
+    });
+})();
 </script>
 </body>
 </html>
