@@ -17,7 +17,7 @@ your data.
 
 <video src="https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4" poster="https://lavishlyinspired.github.io/WellLoop/images/demo-poster.jpg" controls playsinline width="100%"></video>
 
-**▶ [Watch the 70-second narrated demo](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4)** · [MP4 in the repository](docs/demo/wellloop-demo.mp4).
+**▶ [Watch the 70-second narrated demo](https://youtu.be/4HCnAL-tGCc)** · [MP4 in the repository](docs/demo/wellloop-demo.mp4) · [self-hosted copy](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4).
 Captions are burned in; the voice-over is a neural male voice (Microsoft `en-US-AndrewNeural`
 via `edge-tts`), with macOS `say` as an offline fallback.
 
@@ -194,6 +194,14 @@ make demo           # rebuild the synthetic store, then serve the app
 
 Open <http://127.0.0.1:8000>.
 
+No `uv`? The same two steps with the standard library (this uses the committed
+store as-is, without rebuilding it):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e "[dev,mcp]"
+.venv/bin/python -m uvicorn wellloop.api:app --host 127.0.0.1 --port 8000
+```
+
 ### See the graph without installing anything
 
 Open the live page at
@@ -363,7 +371,7 @@ One process owns the store. Clients and MCP servers do not open the same
 ## Where the data lives
 
 - Persistent store: [`examples/demo.rl`](examples/demo.rl) — one file, about
-  430 KB, 449 nodes and 1,063 relationships.
+  1 MB, 449 nodes and 1,063 relationships.
 - Rebuild it: `make sample`.
 - Verify the committed content is reproducible: `make verify` (Relate's
   internal Parquet segments get random names, so this compares a canonical
