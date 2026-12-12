@@ -128,8 +128,6 @@ def config(settings: Any = None) -> dict[str, Any]:
     base = _env("OPENCODE_BASE_URL") or _env("OPENCODE_BASE_URL_OLD") or "http://127.0.0.1:4096"
     base = base.rstrip("/")
     key = _env("opencodeapi") or _env("OPENCODE_API_KEY") or _env("OPENCODEAPIKEY")
-    if not key and settings is not None:
-        key = (getattr(settings, "openai_api_key", "") or "").strip()
     provider = _env("OPENCODE_PROVIDER", "opencode-go")
     model = _env("OPENCODE_MODEL", "deepseek-v4.1-flash")
     try:
