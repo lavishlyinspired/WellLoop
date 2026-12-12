@@ -13,11 +13,9 @@ your data.
 
 ## Demo
 
-[![WellLoop demo: Ask the Graph, the answer, the evidence and the exact Cypher](docs/images/demo-preview.gif)](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4)
+[![WellLoop demo: Ask the Graph, the answer, the evidence and the exact Cypher](docs/images/demo-preview.gif)](https://youtu.be/4HCnAL-tGCc)
 
-<video src="https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4" poster="https://lavishlyinspired.github.io/WellLoop/images/demo-poster.jpg" controls playsinline width="100%"></video>
-
-**▶ [Watch the 70-second narrated demo](https://youtu.be/4HCnAL-tGCc)** · [MP4 in the repository](docs/demo/wellloop-demo.mp4) · [self-hosted copy](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-demo.mp4).
+**▶ [Watch the 70-second narrated demo](https://youtu.be/4HCnAL-tGCc)**.
 Captions are burned in; the voice-over is a neural male voice (Microsoft `en-US-AndrewNeural`
 via `edge-tts`), with macOS `say` as an offline fallback.
 

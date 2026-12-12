@@ -56,7 +56,5 @@ or a 4:3 variant can be produced without re-running the app.
 
 ## Optional extras (not currently included)
 
-- `docs/demo/youtube-thumbnail.jpg` — the designed YouTube thumbnail (1280×720, 16:9;
-  needs a 3:2 reframe before Devpost).
 - `docs/images/graph-orbit.png`, `docs/images/static-3d.png` — older 1440×900
   captures; only use them if you need a 9th or 10th slot.

@@ -4,12 +4,14 @@
 #   deploy/oci/ship.sh
 #   WELLLOOP_VM=ubuntu@1.2.3.4 WELLLOOP_KEY=~/.ssh/key deploy/oci/ship.sh
 #
+# No host is committed: WELLLOOP_VM is required.
+#
 # The unit hardcodes /home/ubuntu/wellloop, so WELLLOOP_DEST should stay at the
 # default unless you also edit deploy/oci/wellloop.service.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/../.." && pwd)"
-VM="${WELLLOOP_VM:-ubuntu@140.245.247.205}"
+VM="${WELLLOOP_VM:?set WELLLOOP_VM=ubuntu@<host> (no host is committed to this repo)}"
 KEY="${WELLLOOP_KEY:-$HOME/.ssh/graphowl_oci}"
 DEST="${WELLLOOP_DEST:-/home/ubuntu/wellloop}"
 SSH="ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new"

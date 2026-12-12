@@ -11,7 +11,7 @@
 # The tunnel is a development convenience. If this machine is offline the VM
 # falls back to the deterministic answer and says the model is unavailable.
 set -euo pipefail
-VM="${WELLLOOP_VM:-ubuntu@140.245.247.205}"
+VM="${WELLLOOP_VM:?set WELLLOOP_VM=ubuntu@<host> (no host is committed to this repo)}"
 KEY="${WELLLOOP_KEY:-$HOME/.ssh/graphowl_oci}"
 PORT="${OPENCODE_PORT:-4096}"
 
