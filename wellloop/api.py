@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analytics, ask, ai, experiments, importing, pdf, relate_queries
+from . import analytics, ask, ai, experiments, graph_export, importing, pdf, relate_queries
 from .config import get_settings
 from .seed import build_demo
 from .store import Store
@@ -656,6 +656,32 @@ async def export_experiment(experiment_id: str) -> dict:
     if not value:
         raise HTTPException(status_code=404, detail="Experiment not found")
     return value
+
+
+@app.get("/api/run/graph")
+async def run_graph() -> dict:
+    """The live store as JSON for the in-browser Relate WASM page.
+
+    The browser cannot open a .rl file, so it rebuilds the graph from this
+    payload. Cached until the store file changes, so the page shows the store
+    as it is now rather than a snapshot committed months ago.
+    """
+    store = _store()
+    try:
+        stamp = store.path.stat().st_mtime_ns
+    except OSError:
+        stamp = 0
+    cached = getattr(app.state, "run_graph_cache", None)
+    if cached and cached[0] == stamp:
+        return cached[1]
+    label = store.path.name
+    try:
+        label = store.path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        pass
+    payload = graph_export.export_payload(store.execute, f"{label} (live)")
+    app.state.run_graph_cache = (stamp, payload)
+    return payload
 
 
 @app.get("/", include_in_schema=False)

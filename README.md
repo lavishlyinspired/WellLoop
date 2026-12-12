@@ -476,12 +476,11 @@ See [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
 ## Inspiration and attribution
 
-The local-first health graph work of **the reference submission / the reference submission** (Apache-2.0)
-is a strong reference for patterns such as a committed sample store, a
-read-only MCP surface and evidence provenance. WellLoop uses a different
-domain, schema, queries, UI metaphor and experiment loop; no code, schema or
-content from that project is copied. See `docs/ARCHITECTURE.md` for the
-boundary.
+An earlier local-first health-graph submission (Apache-2.0) is a strong reference
+for patterns such as a committed sample store, a read-only MCP surface and
+evidence provenance. WellLoop uses a different domain, schema, queries, UI
+metaphor and experiment loop; no code, schema or content from that project is
+copied. See `docs/ARCHITECTURE.md` for the boundary.
 
 ## License
 

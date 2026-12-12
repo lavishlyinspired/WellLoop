@@ -1268,7 +1268,7 @@
         <div class="card">
           <div class="cardhead">
             <div><h3>Your energy, over time</h3><p>Daily self-reported energy · last 14 days</p></div>
-            <button class="link" type="button" data-go="evidence">See trends →</button>
+            <button class="link" type="button" data-trends>See trends →</button>
           </div>
           <div class="chart">
             <div class="axis"><span>10</span><span>7</span><span>4</span><span>1</span></div>
@@ -1358,11 +1358,92 @@
     renderGraphPreview($("#graph-preview"));
 
     bindGo(root);
+    $$("[data-trends]", root).forEach((button) =>
+      button.addEventListener("click", openTrendsModal)
+    );
     $$("[data-checkin]", root).forEach((button) => {
       button.addEventListener("click", () =>
         openCheckinModal(active ? active.id : null, button.dataset.checkin)
       );
     });
+  }
+
+  function energySparkline(points) {
+    const W = 520;
+    const H = 110;
+    const pad = 8;
+    const x = (i) => pad + (i / Math.max(1, points.length - 1)) * (W - pad * 2);
+    const y = (v) => H - pad - ((v - 1) / 9) * (H - pad * 2);
+    const line = points
+      .map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`)
+      .join(" ");
+    const area = `${line} L${x(points.length - 1).toFixed(1)} ${H - pad} L${x(0).toFixed(1)} ${H - pad} Z`;
+    const dots = points
+      .map(
+        (p, i) =>
+          `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3" fill="#7668dc" stroke="#fff" stroke-width="2" />`
+      )
+      .join("");
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Energy over the last 14 days">
+        <g stroke="#eeeaf4" stroke-width="1"><path d="M0 ${y(10)}H${W}M0 ${y(7)}H${W}M0 ${y(4)}H${W}M0 ${y(1)}H${W}" /></g>
+        <defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a99aef" stop-opacity=".42" />
+          <stop offset="1" stop-color="#e8e2ff" stop-opacity=".05" />
+        </linearGradient></defs>
+        <path d="${area}" fill="url(#trendFill)" />
+        <path d="${line}" fill="none" stroke="#7668dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+      </svg>`;
+  }
+
+  function openTrendsModal() {
+    const rows = lastDays(14).filter((row) => Number.isInteger(row.dayIndex));
+    const points = rows
+      .map((row) => ({ date: row.date, value: energyOf(row) }))
+      .filter((point) => point.value != null);
+
+    if (points.length < 2) {
+      openModal(`
+        <div class="modal-head">
+          <div><div class="eyebrow">Your energy</div><h3 id="modal-title">Last 14 days</h3><p>One point per energy check-in.</p></div>
+          <button class="modal-x" data-close aria-label="Close">×</button>
+        </div>
+        <p class="modal-copy">Not enough check-ins in this window yet — the trend fills in as you log energy.</p>
+        <div class="modal-actions"><button class="btn secondary" data-close>Close</button></div>`);
+      return;
+    }
+
+    const values = points.map((point) => point.value);
+    const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const lowest = Math.min(...values);
+    const highest = Math.max(...values);
+    const change = values[values.length - 1] - values[0];
+    const fmt = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+
+    openModal(`
+      <div class="modal-head">
+        <div><div class="eyebrow">Your energy</div><h3 id="modal-title">Last 14 days</h3><p>${points.length} energy check-ins, read from <code>MoodEntry</code> nodes in this graph.</p></div>
+        <button class="modal-x" data-close aria-label="Close">×</button>
+      </div>
+      <div class="trend-chart">${energySparkline(points)}</div>
+      <div class="ask-facts trend-facts">
+        <div class="ask-fact"><span>Average</span><b>${average.toFixed(1)}<small>of 10</small></b></div>
+        <div class="ask-fact"><span>Lowest</span><b>${fmt(lowest)}<small>of 10</small></b></div>
+        <div class="ask-fact"><span>Highest</span><b>${fmt(highest)}<small>of 10</small></b></div>
+        <div class="ask-fact"><span>Since 14 days ago</span><b>${change >= 0 ? "+" : "−"}${fmt(Math.abs(change))}<small>points</small></b></div>
+      </div>
+      <p class="modal-note">A trend across check-ins is an observation, not a cause. Evidence is where a pattern gets a window, a sample size and its confounders.</p>
+      <div class="modal-actions">
+        <button class="btn secondary" data-close>Close</button>
+        <button class="btn" id="trend-evidence">Open Evidence →</button>
+      </div>`);
+
+    const go = $("#trend-evidence");
+    if (go)
+      go.addEventListener("click", () => {
+        closeModal();
+        showPage("evidence");
+      });
   }
 
   function renderEnergyChart(container, daysEl, days) {
@@ -2600,6 +2681,7 @@
     const input = $("#ask-q");
     const suggestions = $("#ask-suggestions");
     if (!form || !input) return;
+    let loadingTicker = null;
 
     const run = async (question, intent) => {
       const text = String(question || "").trim();
@@ -2617,8 +2699,23 @@
       }
       if (result) {
         result.hidden = false;
-        result.innerHTML = `<p class="note">Reading the graph and asking OpenCode…</p>`;
+        const startedAt = Date.now();
+        result.innerHTML = `
+          <div class="ask-loading" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <b>Reading the graph…</b>
+              <small id="ask-loading-note">Running read-only Cypher and computing the answer · 0s</small>
+            </div>
+          </div>`;
         result.scrollIntoView({ behavior: "smooth", block: "start" });
+        loadingTicker = setInterval(() => {
+          const note = $("#ask-loading-note");
+          if (note) {
+            const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+            note.textContent = `Running read-only Cypher and computing the answer · ${seconds}s`;
+          }
+        }, 400);
       }
       try {
         const data = await api("/api/ask", {
@@ -2630,6 +2727,10 @@
       } catch (error) {
         if (result) result.innerHTML = `<p class="error">${esc(error.message)}</p>`;
       } finally {
+        if (loadingTicker) {
+          clearInterval(loadingTicker);
+          loadingTicker = null;
+        }
         if (button) {
           button.disabled = false;
           button.textContent = label || "Investigate →";

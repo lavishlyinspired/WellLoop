@@ -109,7 +109,7 @@ application logic in tables.
 
 ## Reference boundary
 
-the reference submission / the reference submission is a reference for patterns only:
+An earlier local-first health-graph submission is a reference for patterns only:
 
 - a committed sample `.rl`,
 - a judge-facing quick path,

@@ -359,18 +359,32 @@
     setStatus(`Downloaded ${lastResult.rows.length} rows as CSV.`, "ok");
   });
 
+  async function fetchGraph() {
+    // Served by the app? Then read the live store. The standalone copy on
+    // GitHub Pages has no API, so it falls back to the committed snapshot.
+    const urls = [];
+    if (/\/run\/?$/.test(location.pathname)) urls.push("/api/run/graph");
+    urls.push("./sample-graph.json");
+    for (const url of urls) {
+      try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) continue;
+        const data = await response.json();
+        console.info(`graph source: ${url}`);
+        return data;
+      } catch (error) {
+        console.warn(`could not load ${url}`, error);
+      }
+    }
+    throw new Error("no graph source available");
+  }
+
   async function boot() {
     buildPresets();
     try {
-      setStatus("Downloading the sample graph and Relate WebAssembly…");
+      setStatus("Downloading the graph and Relate WebAssembly…");
       const started = performance.now();
-      const [data] = await Promise.all([
-        fetch("./sample-graph.json").then((response) => {
-          if (!response.ok) throw new Error(`sample-graph.json: HTTP ${response.status}`);
-          return response.json();
-        }),
-        init(),
-      ]);
+      const [data] = await Promise.all([fetchGraph(), init()]);
       db = new RelateDb();
       const info = loadGraph(db, data);
       const skipped = info.schema.skipped.length

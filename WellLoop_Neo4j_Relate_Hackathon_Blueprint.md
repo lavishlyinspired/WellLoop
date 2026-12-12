@@ -82,7 +82,7 @@ Submissions close **11 December 2026 at 6:00 p.m. PST** (02:00 UTC on
 judging 11--16 December, and winners are announced 17 December.
 
 The gallery is large (539 submissions, 1,906 participants) and includes a
-polished local-health-graph entry (the reference submission / the reference submission). WellLoop must
+polished local-health-graph entry (the reference submission). WellLoop must
 compete on focus, runnability and graph-native reasoning, not on surface area.
 
 Official hackathon page: https://relate.devpost.com/
@@ -200,17 +200,15 @@ clinical decision-support system.
 
 # 4. Competitive Analysis and Differentiation
 
-## 4.1 the reference submission / the reference submission
+## 4.1 The reference submission
 
-The research examined the project **the reference submission: My Local Health
-Graph, Not the Cloud's**, associated with the reference submission.
+The research examined an earlier local-first health-graph submission: personal
+health records held locally, queried as a graph, with no clinical data leaving
+the machine.
 
 References:
 
--   GitHub: https://github.com/the reference submission
 -   Devpost:
-    https://devpost.com/software/the reference submission-my-local-health-graph-not-the-cloud-s
--   Demo: https://the reference submission.mabu.red/try/
 
 The project focuses on a local personal health graph and
 medical/clinical intelligence. Its described capabilities include:
@@ -248,8 +246,7 @@ as a generally available App Store product.
 ### How WellLoop differs
 
   -----------------------------------------------------------------------
-  Dimension               the reference submission /            WellLoop
-                          the reference submission           
+  Dimension               Reference submission            WellLoop           
   ----------------------- ----------------------- -----------------------
   Primary domain          Clinical/personal       Everyday wellness
                           health records and      behaviour and
@@ -375,11 +372,8 @@ and execution distinctive.
 
 ## 4.6 What to borrow from the reference projects (and what not to)
 
-The two links in the brief point at the same codebase: the
-`Health-Integration-Hub/the reference submission` repository is a placeholder that sends
-readers to `the reference submission`. It is Apache-2.0 and a direct
-competitor in this hackathon. Borrow **patterns**, not code, labels, copy or
-visual identity.
+The reference submission is Apache-2.0 and a direct competitor in this
+hackathon. Borrow **patterns**, not code, labels, copy or visual identity.
 
 ### Worth borrowing
 
@@ -1867,12 +1861,9 @@ current details before implementation or public claims.
 -   Relate limitations: https://github.com/relatedb/relate/blob/main/docs/limitations.md
 -   Relate ideas: https://github.com/jexp/relate-ideas
 
-## the reference submission / the reference submission (reference, not template)
+## Reference submission (patterns, not a template)
 
--   Placeholder repository: https://github.com/Health-Integration-Hub/the reference submission
--   Code repository: https://github.com/the reference submission
--   Devpost: https://devpost.com/software/the reference submission-my-local-health-graph-not-the-cloud-s
--   Demo: https://the reference submission.mabu.red/try/
+-   Patterns only: no code, schema, copy or visuals are reused.
 
 ## Apple Health
 
@@ -1900,7 +1891,7 @@ current details before implementation or public claims.
 -   Relate is single-process, one graph per store, with the working set in memory. The hackathon demo is single-user.
 -   Relate does not provide application-level encryption, authentication or key management; do not claim otherwise.
 -   The local-first gateway is a post-hackathon direction, not a validated deployment.
--   the reference submission/the reference submission is a competitor and a source of patterns, not a template. Do not copy its schema, code, copy or visuals.
+-   The reference submission is a competitor and a source of patterns, not a template. Do not copy its schema, code, copy or visuals.
 -   Oura already offers habit/biometric association features; WellLoop's differentiation is the complete structured experiment lifecycle and transparent evaluation, not basic correlation discovery.
 -   HealthKit and Health Connect permissions are user-controlled and can be partial. Missing data must not be interpreted as a negative measurement.
 -   WellLoop is a wellness self-observation product, not a medical diagnosis or treatment system.

@@ -1,8 +1,8 @@
 # WellLoop — Relate Hackathon assessment and improvement plan
 
-This document records the official judging criteria, a comparison with the
-the reference submission / the reference submission reference submission, the gaps in WellLoop, and the
-prioritised plan we are implementing.
+This document records the official judging criteria, a comparison with an
+earlier reference submission, the gaps in WellLoop, and the prioritised plan we
+are implementing.
 
 Last reviewed against <https://relate.devpost.com/> and
 <https://relate.devpost.com/rules>.
@@ -30,11 +30,9 @@ Hard requirements:
 Status: repo/topics/store/licence/README are in place. The demo video is the
 remaining hard requirement.
 
-## 2. What the the reference submission / the reference submission reference does
+## 2. What the reference submission does
 
-`Health-Integration-Hub/the reference submission` is a placeholder that points at
-`the reference submission`. The patterns worth borrowing (not their schema,
-copy, assets or medical framing):
+The patterns worth borrowing (not their schema, copy, assets or medical framing):
 
 - **`JUDGES.md` with explicit 1 / 5 / 15-minute paths**, then a table mapping
   each criterion to where to look.

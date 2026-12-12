@@ -24,46 +24,23 @@ sys.path.insert(0, str(ROOT))
 
 import relate  # noqa: E402
 
-from wellloop.store import split_statements  # noqa: E402
+from wellloop.graph_export import export_payload  # noqa: E402
 
 SAMPLE = ROOT / "examples" / "demo.rl"
 SCHEMA = ROOT / "wellloop" / "schema.cypher"
 OUT = ROOT / "docs" / "try" / "sample-graph.json"
 
 
-def _whole_floats(props: dict) -> list[str]:
-    return sorted(key for key, value in props.items() if isinstance(value, float) and value.is_integer())
-
-
 def export(db: Path) -> dict:
     conn = relate.connect(str(db), read_only=True)
-    nodes: list[list] = []
-    relationships: list[list] = []
-    floats = {"nodes": [], "relationships": []}
-    ids: dict[int, int] = {}
-    for row in conn.execute(
-        "MATCH (n) RETURN id(n) AS id, labels(n) AS labels, properties(n) AS props ORDER BY id(n)"
-    ):
-        index = ids[int(row["id"])] = len(ids)
-        nodes.append([index, sorted(row["labels"]), row["props"]])
-        floats["nodes"] += [[index, key] for key in _whole_floats(row["props"])]
-    for row in conn.execute(
-        "MATCH (a)-[r]->(b) RETURN id(a) AS a, id(b) AS b, type(r) AS type, "
-        "properties(r) AS props ORDER BY id(r)"
-    ):
-        start, end = ids[int(row["a"])], ids[int(row["b"])]
-        relationships.append([start, end, row["type"], row["props"]])
-        floats["relationships"] += [[start, end, row["type"], key] for key in _whole_floats(row["props"])]
-    conn.close()
-    return {
-        "source": "examples/demo.rl (synthetic, no real person)",
-        "schema": split_statements(SCHEMA.read_text()),
-        "nodeCount": len(nodes),
-        "relationshipCount": len(relationships),
-        "nodes": nodes,
-        "relationships": relationships,
-        "floats": floats,
-    }
+    try:
+        return export_payload(
+            lambda cypher: [dict(row) for row in conn.execute(cypher).fetchall()],
+            "examples/demo.rl (synthetic, no real person)",
+            SCHEMA.read_text(encoding="utf-8"),
+        )
+    finally:
+        conn.close()
 
 
 def main() -> int:
