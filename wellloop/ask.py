@@ -11,13 +11,10 @@ rewrite. The model never gets to invent a number.
 from __future__ import annotations
 
 import json
-import os
 import re
 import textwrap
 import time
 from typing import Any
-from urllib import error as urlerror
-from urllib import request as urlrequest
 
 import relate
 
@@ -1060,20 +1057,6 @@ def _empty(
 # --------------------------------------------------------------------------
 
 
-def _llm_config(settings: Any) -> dict[str, str] | None:
-    key = os.getenv("WELLLOOP_LLM_API_KEY") or getattr(settings, "openai_api_key", None)
-    if not key:
-        return None
-    provider = (getattr(settings, "llm_provider", "") or "").strip().lower()
-    if provider in ("", "none"):
-        provider = "openai"
-    model = (getattr(settings, "llm_model", "") or "").strip() or os.getenv(
-        "WELLLOOP_LLM_MODEL", "gpt-4o-mini"
-    )
-    base = os.getenv("WELLLOOP_LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    return {"provider": provider, "model": model, "base": base, "key": key}
-
-
 SYSTEM_PROMPT = (
     "You are the explanation layer of WellLoop, a personal wellness experiment app built on "
     "a local Neo4j Relate graph. You receive a JSON object with a deterministic answer that "
@@ -1084,44 +1067,32 @@ SYSTEM_PROMPT = (
 )
 
 
-def _explain(context: dict[str, Any], config: dict[str, str]) -> dict[str, Any]:
-    body = {
-        "model": config["model"],
-        "temperature": 0.2,
-        "max_tokens": 320,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
-        ],
-    }
-    request = urlrequest.Request(
-        f"{config['base']}/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {config['key']}",
-        },
-        method="POST",
-    )
-    try:
-        with urlrequest.urlopen(request, timeout=15) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        text = (payload.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
-        if not text:
-            return {"used": False, "provider": config["provider"], "model": config["model"], "reason": "empty response"}
-        return {
-            "used": True,
-            "provider": config["provider"],
-            "model": config["model"],
-            "text": text,
-        }
-    except (urlerror.URLError, TimeoutError, ValueError, KeyError) as exc:  # pragma: no cover - network
+def _explain(context: dict[str, Any], settings: Any) -> dict[str, Any]:
+    """Rewrite the deterministic answer with the configured OpenCode model."""
+    from . import ai
+
+    info = ai.status(settings, probe=True)
+    if not info.get("available"):
         return {
             "used": False,
-            "provider": config["provider"],
-            "model": config["model"],
-            "reason": f"LLM call failed: {type(exc).__name__}",
+            "provider": info.get("provider", "none"),
+            "model": info.get("model", ""),
+            "reason": info.get("reason") or "OpenCode model unavailable",
         }
+    out = ai.complete(SYSTEM_PROMPT, json.dumps(context, ensure_ascii=False), settings)
+    if out.get("used"):
+        return {
+            "used": True,
+            "provider": out.get("provider", info.get("provider", "")),
+            "model": out.get("model", info.get("model", "")),
+            "text": out.get("text", ""),
+        }
+    return {
+        "used": False,
+        "provider": out.get("provider", info.get("provider", "")),
+        "model": out.get("model", info.get("model", "")),
+        "reason": out.get("reason") or "OpenCode returned no text",
+    }
 
 
 # --------------------------------------------------------------------------
@@ -1161,8 +1132,7 @@ def answer(
     result["intentLabel"] = INTENT_LABELS.get(result["intent"], "Investigation")
     result["ms"] = round((time.perf_counter() - started) * 1000, 2)
 
-    config = _llm_config(settings) if settings is not None else None
-    if config:
+    if settings is not None:
         result["llm"] = _explain(
             {
                 "question": question,
@@ -1171,13 +1141,13 @@ def answer(
                 "facts": result["facts"],
                 "table": result["table"],
             },
-            config,
+            settings,
         )
     else:
         result["llm"] = {
             "used": False,
             "provider": "none",
             "model": "",
-            "reason": "no LLM key configured",
+            "reason": "no OpenCode model configured",
         }
     return result

@@ -2529,7 +2529,9 @@
       ? `<div class="ask-llm"><span class="eyebrow">Rewritten by ${esc(llm.provider)} · ${esc(
           llm.model
         )}</span><p>${esc(llm.text)}</p><small>Rewrites the deterministic result only. It adds no new facts.</small></div>`
-      : `<p class="ask-llm-off">Deterministic answer. No LLM key configured — add <code>OPENAI_API_KEY</code> (or <code>WELLLOOP_LLM_API_KEY</code>) to get a prose rewrite.</p>`;
+      : `<p class="ask-llm-off">Deterministic answer.${
+          llm.reason ? ` OpenCode LLM unavailable — ${esc(llm.reason)}` : " OpenCode LLM not configured."
+        }</p>`;
     result.hidden = false;
     result.innerHTML = `
       <div class="ask-answer">
@@ -2600,7 +2602,7 @@
       }
       if (result) {
         result.hidden = false;
-        result.innerHTML = `<p class="note">Reading the graph…</p>`;
+        result.innerHTML = `<p class="note">Reading the graph and asking OpenCode…</p>`;
         result.scrollIntoView({ behavior: "smooth", block: "start" });
       }
       try {
@@ -2772,38 +2774,35 @@
         <span class="mono">${esc(storeLabel)}</span>
       </div>
 
-      <section class="card ask-card" id="ask-card">
-        <div class="ask-head">
-          <div>
-            <div class="eyebrow">Ask the graph</div>
-            <h2>Question in, evidence out.</h2>
-            <p class="sub">Your question runs real read-only Cypher against the same store. You get the answer, the exact query, its rows and timing, and a way to see it in the graph. A language model, if configured, only rewrites the deterministic result.</p>
-          </div>
-          <span class="pill derived" id="ask-mode">graph-grounded</span>
-        </div>
-        <form class="ask-form" id="ask-form">
-          <input id="ask-q" placeholder="e.g. Why was my sleep worse on 2026-12-07?" autocomplete="off" />
-          <button class="btn" type="submit">Investigate →</button>
-        </form>
-        <div class="ask-suggestions" id="ask-suggestions"><span class="note">Loading suggested questions…</span></div>
-        <div id="ask-result" class="ask-result" hidden></div>
-      </section>
-
       <div class="relate-split" id="relate-split">
         <div class="relate-main">
         <div class="relate-layout">
-        <div class="card console-card">
+        <div class="card console-card ask-card" id="ask-card">
           <div class="console-head">
             <div>
-              <div class="eyebrow">Relate console</div>
-              <h3>Query the graph.</h3>
-              <p>Read-only Cypher against the same <code>${esc(storeLabel)}</code> file. Pick a preset or ask in English, edit the query, then press <b>Run</b>. Click a row or highlight the result in the graph.</p>
+              <div class="eyebrow">Ask the graph</div>
+              <h2>Question in, evidence out.</h2>
+              <p>One box for both. <b>Ask</b> returns the answer, the evidence and the model's prose; <b>Cypher</b> shows the same model's query, lets you edit it, and runs it read-only against <code>${esc(storeLabel)}</code>.</p>
             </div>
             <div class="console-head-actions">
+              <span class="pill derived" id="ask-mode">graph-grounded</span>
               <span class="pill">read-only</span>
               <button id="highlight-query" class="btn secondary small" type="button" disabled>Highlight in graph →</button>
             </div>
           </div>
+          <div class="seg" id="ask-tabs" role="tablist">
+            <button type="button" class="on" data-ask-tab="ask" role="tab">Ask</button>
+            <button type="button" data-ask-tab="cypher" role="tab">Cypher console</button>
+          </div>
+          <div class="ask-panel" data-ask-panel="ask">
+            <form class="ask-form" id="ask-form">
+              <input id="ask-q" placeholder="e.g. Why was my sleep worse on 2026-12-07?" autocomplete="off" />
+              <button class="btn" type="submit">Investigate →</button>
+            </form>
+            <div class="ask-suggestions" id="ask-suggestions"><span class="note">Loading suggested questions…</span></div>
+            <div id="ask-result" class="ask-result" hidden></div>
+          </div>
+          <div class="ask-panel" data-ask-panel="cypher" hidden>
           <div class="nl-bar">
             <form id="nl-form" class="nl-form">
               <input id="nl-q" placeholder="Ask in English… e.g. which days had late screens and later sleep?" autocomplete="off" />
@@ -2827,6 +2826,7 @@
               <div id="relate-meta" class="query-meta"></div>
               <div id="relate-table" class="query-table"></div>
             </div>
+          </div>
           </div>
         </div>
       </div>
@@ -2957,6 +2957,15 @@
     if (privacy) privacy.addEventListener("click", openPrivacyModal);
     const importCta = $("#import-data-cta");
     if (importCta) importCta.addEventListener("click", openImportModal);
+    const askTabs = $$("#ask-tabs [data-ask-tab]");
+    askTabs.forEach((button) => {
+      button.addEventListener("click", () => {
+        askTabs.forEach((item) => item.classList.toggle("on", item === button));
+        $$("[data-ask-panel]").forEach((panel) => {
+          panel.hidden = panel.dataset.askPanel !== button.dataset.askTab;
+        });
+      });
+    });
     bindPathExplorer();
     bindSemanticSearch();
     bindAsk();

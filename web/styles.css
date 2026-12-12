@@ -4537,3 +4537,7 @@ body.graph-overlay .mobilebar {
     flex-direction: column;
   }
 }
+
+.ask-panel[hidden] {
+  display: none;
+}

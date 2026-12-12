@@ -173,7 +173,7 @@ def _json_request(
     return json.loads(raw) if raw else {}
 
 
-def _console_chat(prompt: str, cfg: dict[str, Any]) -> str:
+def _console_chat(prompt: str, cfg: dict[str, Any], system: str = SYSTEM) -> str:
     if not cfg["key"]:
         raise RuntimeError("no OpenCode API key configured")
     payload = {
@@ -181,7 +181,7 @@ def _console_chat(prompt: str, cfg: dict[str, Any]) -> str:
         "temperature": 0,
         "max_tokens": 700,
         "messages": [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": system},
             {"role": "user", "content": prompt},
         ],
     }
@@ -198,7 +198,7 @@ def _message_text(message: dict) -> str:
     ).strip()
 
 
-def _server_chat(prompt: str, cfg: dict[str, Any]) -> str:
+def _server_chat(prompt: str, cfg: dict[str, Any], system: str = SYSTEM) -> str:
     base = cfg["base"]
     session = _json_request(f"{base}/session", {"title": "wellloop console"}, cfg, timeout=15)
     session_id = session.get("id")
@@ -207,7 +207,7 @@ def _server_chat(prompt: str, cfg: dict[str, Any]) -> str:
     body = {
         "model": {"providerID": cfg["provider"], "modelID": cfg["model"]},
         "tools": {},
-        "system": SYSTEM,
+        "system": system,
         "parts": [{"type": "text", "text": prompt}],
     }
     try:
@@ -252,10 +252,41 @@ def _server_chat(prompt: str, cfg: dict[str, Any]) -> str:
             pass
 
 
-def _ask_model(prompt: str, cfg: dict[str, Any]) -> str:
+def _ask_model(prompt: str, cfg: dict[str, Any], system: str = SYSTEM) -> str:
     if cfg["mode"] == "console":
-        return _console_chat(prompt, cfg)
-    return _server_chat(prompt, cfg)
+        return _console_chat(prompt, cfg, system=system)
+    return _server_chat(prompt, cfg, system=system)
+
+
+def complete(system: str, prompt: str, settings: Any = None) -> dict[str, Any]:
+    """Run one plain-language completion through the configured OpenCode model.
+
+    Unlike ``model_cypher`` this does not validate the output as Cypher. It is the
+    prose layer for Ask the Graph.
+    """
+    cfg = config(settings)
+    started = time.perf_counter()
+    try:
+        text = _ask_model(prompt, cfg, system=system)
+        used = bool(text.strip())
+        return {
+            "used": used,
+            "provider": cfg["provider"],
+            "model": cfg["model"],
+            "mode": cfg["mode"],
+            "text": text.strip(),
+            "ms": round((time.perf_counter() - started) * 1000, 2),
+            **({"reason": "empty response"} if not used else {}),
+        }
+    except Exception as exc:  # noqa: BLE001 - the deterministic answer stays
+        return {
+            "used": False,
+            "provider": cfg["provider"],
+            "model": cfg["model"],
+            "mode": cfg["mode"],
+            "reason": f"{type(exc).__name__}: {exc}"[:240],
+            "ms": round((time.perf_counter() - started) * 1000, 2),
+        }
 
 
 def status(settings: Any = None, probe: bool = True) -> dict[str, Any]:

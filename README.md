@@ -276,22 +276,23 @@ store) and rewrites it in prose; that rewrite appears in a separate block and
 never replaces the computed answer.
 
 ```bash
-# optional — the demo and all tests pass without this
-WELLLOOP_LLM_PROVIDER=openai
-WELLLOOP_LLM_MODEL=gpt-4o-mini
-OPENAI_API_KEY=...
-# or any OpenAI-compatible endpoint:
-# WELLLOOP_LLM_BASE_URL=http://localhost:11434/v1
+# optional — the demo and all tests pass without a model
+# Local OpenCode server (recommended; no key inside the app):
+#   opencode serve --port 4096
+OPENCODE_BASE_URL=http://127.0.0.1:4096
+OPENCODE_PROVIDER=opencode
+OPENCODE_MODEL=deepseek-v4.1-flash-free
+OPENCODE_TIMEOUT=120
+# or the Console API (needs a valid Go key):
+# OPENCODE_BASE_URL=https://opencode.ai/inference/go
+# opencodeapi=oc_sk_...
 ```
 
-Judges do not need a key. `tests/test_demo.py` asserts that `/api/ask` returns
-real Cypher and works with the LLM disabled.
-
-The console's **Ask in English** uses OpenCode rather than the prose layer.
-Start a local server (`opencode serve --port 4096`) or set
-`OPENCODE_BASE_URL` plus `opencodeapi` for the Console API. Without either, the
-console still generates a curated, real query and says that the model was
-unavailable. See [`.env.example`](.env.example).
+Both **Ask the graph** and the **Cypher console** use OpenCode. With a local
+server the model rewrites the deterministic answer in prose and can generate a
+read-only query; without one, the app returns the computed answer and a curated
+query and says the model was unavailable. Retired keys get a 401 and the app
+shows that reason rather than hiding it. See [`.env.example`](.env.example).
 
 ## Bring your own days
 

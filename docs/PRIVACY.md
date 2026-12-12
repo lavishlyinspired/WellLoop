@@ -31,12 +31,13 @@ The core loop makes no cloud calls. The analytics are deterministic Python.
 **Ask the Graph** also runs entirely locally: the question is routed, Cypher is
 executed, and the answer is computed without a model.
 
-An LLM key is optional. If one is configured (`OPENAI_API_KEY` or
-`WELLLOOP_LLM_API_KEY`), the model receives only the deterministic result JSON —
-the question, the plain-language answer, the aggregate facts and the small
-result table — not the `.rl` file and not the person id. The rewrite is shown
-in a separate block and never replaces the computed answer. Leaving the key
-empty keeps every request on the machine.
+A model is optional. If one is configured (a local OpenCode server, or the Go
+Console API via `OPENCODE_BASE_URL` and `opencodeapi`), it receives only the
+question and the deterministic result JSON — the plain-language answer, the
+aggregate facts and the small result table — not the `.rl` file and not the
+person id. The rewrite is shown in a separate block and never replaces the
+computed answer. A local server keeps every request on the machine; the Console
+API sends that JSON to OpenCode.
 
 If an assistant is connected over MCP, it reads the graph; it does not modify
 observations. A user who connects a cloud model should understand what context
