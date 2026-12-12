@@ -136,13 +136,13 @@ so "caffeine today → sleep tonight → energy tomorrow" is a real path:
 
 ## How it works
 
-![How WellLoop works: capture a day, store it in one graph, ask it a question, run an experiment, keep the evidence attached](docs/images/how-it-works.png)
+![How WellLoop works — Capture writes nodes into one Relate file (the database icon marks the store), read-only surfaces query it, and Experiments and Evidence sit underneath](docs/images/how-it-works.png)
 
-A check-in writes nodes; a question is routed to a curated investigation and answered
-by read-only Cypher plus statistics computed in Python; a hunch becomes an experiment
-whose plan is locked before the data; and the result stays attached to the days that
-produced it. The read-only surfaces — 3D graph, Run page, Relate console and the MCP
-server — all read the same file and none of them can write.
+The board reads left to right: **Capture** writes nodes into one Relate file, and the
+**read-only surfaces** query that same file — the labelled arrows mark where writes and
+reads cross the boundary. Underneath, **Reason** turns a question into Cypher,
+**Experiment** locks a plan before the data, and **Evidence** keeps the result attached to
+the days that produced it. None of the read-only surfaces can write.
 
 The board is generated from [`docs/diagrams/how-it-works.html`](docs/diagrams/how-it-works.html),
 which is the editable source for this image.

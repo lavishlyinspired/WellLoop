@@ -36,14 +36,25 @@
   .col.w2 { flex: 1 1 0; }
   .col.w3 { flex: 0 0 372px; }
   .gap {
-    flex: 0 0 22px;
-    display: grid; justify-items: center; gap: 3px;
-    padding-top: 138px; color: #3d4a5f;
+    flex: 0 0 54px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding-top: 132px; color: #5d6b80;
   }
-  .gap .arw { font-size: 17px; line-height: 1; }
+  .gap .arw { font-size: 22px; line-height: 1; color: #7d8ba1; }
   .gap small {
-    font: 700 8px/1 var(--sans); letter-spacing: 0.7px;
-    text-transform: uppercase; color: #5b687e; writing-mode: vertical-rl;
+    font: 700 8px/1.25 var(--sans); letter-spacing: 0.4px;
+    text-transform: uppercase; color: #7a8798; text-align: center;
+  }
+
+  /* vertical connectors between panels inside a column */
+  .varrow {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin: -6px 0; color: #5d6b80;
+  }
+  .varrow span { font-size: 17px; line-height: 1; color: #7d8ba1; }
+  .varrow small {
+    font: 700 8px/1 var(--sans); letter-spacing: 0.8px;
+    text-transform: uppercase; color: #7a8798;
   }
 
   .panel {
@@ -117,9 +128,14 @@
     padding: 12px 13px;
   }
   .dbi {
-    width: 38px; height: 38px; flex: 0 0 auto;
-    display: grid; place-items: center; border-radius: 9px;
-    background: #0f1a18; border: 1px solid #1d4038;
+    width: 46px; height: 46px; flex: 0 0 auto;
+    display: grid; place-items: center; border-radius: 11px;
+    background: radial-gradient(120% 120% at 30% 20%, #12251f 0%, #0d1715 70%);
+    border: 1px solid #245046; box-shadow: 0 0 0 4px rgba(92,196,176,.06);
+  }
+  .filecard .wordmark {
+    font: 800 9px/1 var(--sans); letter-spacing: 0.18em; text-transform: uppercase;
+    color: #5cc4b0; margin-bottom: 5px;
   }
   .filecard .name { font: 600 14px/1.2 var(--mono); color: #dbe4f2; }
   .filecard .meta { font-size: 10.5px; color: var(--dim); margin-top: 2px; }
@@ -237,13 +253,14 @@
 
         <div class="filecard">
           <div class="dbi" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5cc4b0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#5cc4b0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <ellipse cx="12" cy="5.5" rx="7.5" ry="3"/>
               <path d="M4.5 5.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6"/>
               <path d="M4.5 11.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6"/>
             </svg>
           </div>
           <div>
+            <div class="wordmark">Relate · embedded</div>
             <div class="name">examples/demo.rl</div>
             <div class="meta"><b>449 nodes</b> · <b>1,063 relationships</b> · 18 labels · 25 types · synthetic</div>
           </div>
@@ -269,6 +286,8 @@
           <p>Writes are serialised through a lock in the app; every other surface is opened read-only.</p>
         </div>
       </section>
+
+      <div class="varrow"><span>↓</span><small>read-only queries</small></div>
 
       <section class="panel">
         <div class="ptitle"><span>3 · Reason</span><span class="num">query</span></div>
@@ -325,6 +344,8 @@
         <p class="ro"><b>Read, never write.</b> Every surface rejects <code class="mono">CREATE / MERGE / SET / DELETE</code> before it reaches the file.</p>
       </section>
 
+      <div class="varrow"><span>↓</span><small>check-ins</small></div>
+
       <section class="panel">
         <div class="ptitle"><span>5 · Experiment</span><span class="num">eval</span></div>
         <p class="psub">The plan is locked before the data arrives.</p>
@@ -354,6 +375,8 @@
           <div class="stat"><span>Plan locked</span><b style="font-size:13px">10-12</b></div>
         </div>
       </section>
+
+      <div class="varrow"><span>↓</span><small>derive</small></div>
 
       <section class="panel">
         <div class="ptitle"><span>6 · Evidence</span><span class="num">prove</span></div>
