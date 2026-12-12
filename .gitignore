@@ -8,3 +8,4 @@ artifacts/
 examples/demo-dir/
 *.rl-wal
 *.rl-shm
+*.rl.v1-backup

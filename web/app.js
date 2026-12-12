@@ -2716,10 +2716,61 @@
         }
         <div class="ask-prose"><p><b>What this does not show.</b> ${esc((answer.limits || []).join(" · "))}</p></div>
         <p class="note">${esc(answer.next || "")}</p>
+        ${
+          answer.proposal
+            ? `<div class="proposal-box">
+                <div class="proposal-head"><b>${esc(answer.proposal.name || "Experiment proposal")}</b><span class="pill derived">pending approval</span></div>
+                <p class="note">Nothing is created until you approve. Approving creates the experiment with the plan locked as drafted.</p>
+                <div class="row mt-8">
+                  <button class="btn small" type="button" id="proposal-approve" data-proposal="${esc(
+                    answer.proposal.id
+                  )}">Approve and create</button>
+                  <button class="btn secondary small" type="button" id="proposal-reject" data-proposal="${esc(
+                    answer.proposal.id
+                  )}">Not now</button>
+                </div>
+                <p class="note" id="proposal-status"></p>
+              </div>`
+            : ""
+        }
         <details class="ask-query"><summary><b>Tool trace</b><span>${(data.steps || []).length} calls</span></summary><pre>${esc(
           steps
         )}</pre></details>
       </div>`;
+
+    const approve = $("#proposal-approve");
+    if (approve)
+      approve.addEventListener("click", async () => {
+        approve.disabled = true;
+        const note = $("#proposal-status");
+        try {
+          const created = await api(
+            `/api/agent/proposals/${encodeURIComponent(approve.dataset.proposal)}/approve`,
+            { method: "POST", body: "{}" }
+          );
+          if (note)
+            note.textContent = `Created ${created.experimentId || "the experiment"}. Open Experiments to see the locked plan.`;
+        } catch (error) {
+          if (note) note.textContent = error.message;
+          approve.disabled = false;
+        }
+      });
+    const reject = $("#proposal-reject");
+    if (reject)
+      reject.addEventListener("click", async () => {
+        reject.disabled = true;
+        const note = $("#proposal-status");
+        try {
+          await api(`/api/agent/proposals/${encodeURIComponent(reject.dataset.proposal)}/reject`, {
+            method: "POST",
+            body: JSON.stringify({ reason: "not now" }),
+          });
+          if (note) note.textContent = "Proposal dismissed. Nothing was created.";
+        } catch (error) {
+          if (note) note.textContent = error.message;
+          reject.disabled = false;
+        }
+      });
   }
 
   function bindAsk() {
@@ -2792,7 +2843,7 @@
         }
         if (button) {
           button.disabled = false;
-          button.textContent = label || "Investigate →";
+          button.textContent = label || "Ask →";
         }
       }
     };
@@ -2972,7 +3023,7 @@
           <div class="ask-panel" data-ask-panel="ask">
             <form class="ask-form" id="ask-form">
               <input id="ask-q" placeholder="Ask anything — e.g. why has my energy been declining?" autocomplete="off" />
-              <button class="btn" type="submit">Investigate →</button>
+              <button class="btn" type="submit">Ask →</button>
             </form>
             <p class="note" style="margin-top:8px">Free text runs a bounded investigation; the suggestions below are curated fast paths.</p>
             <div class="ask-suggestions" id="ask-suggestions"><span class="note">Loading suggested questions…</span></div>
@@ -3463,11 +3514,21 @@
   async function init() {
     bindShell();
     const hash = location.hash.replace("#", "");
-    if (["today", "journal", "evidence", "experiments", "graph", "relate", "run"].includes(hash)) {
+    if (hash === "ask") {
+      state.page = "relate";
+      state.askTab = true;
+    } else if (["today", "journal", "evidence", "experiments", "graph", "relate", "run"].includes(hash)) {
       state.page = hash;
     }
     try {
       await loadData();
+      if (state.askTab) {
+        const tab = document.querySelector('#ask-tabs [data-ask-tab="ask"]');
+        if (tab) tab.click();
+        const input = $("#ask-q");
+        if (input) input.focus();
+        state.askTab = false;
+      }
     } catch (error) {
       $("#page-today").innerHTML = `<div class="card"><h3>Could not load WellLoop</h3><p class="error">${esc(
         error.message

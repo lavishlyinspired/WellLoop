@@ -12,7 +12,7 @@ import uuid
 from collections import deque
 from typing import Any
 
-from .. import tools
+from .. import memory, tools
 from .state import AgentContext, InvestigationState
 
 RECENT_INVESTIGATIONS: deque[dict] = deque(maxlen=50)
@@ -69,7 +69,18 @@ def _draft_plan(state: InvestigationState) -> list[dict]:
     text = question.lower()
     outcome = state.get("outcome", "energy")
     window = int(state.get("window_days") or 28)
-    plan: list[dict] = [
+    plan: list[dict] = []
+
+    if any(word in text for word in ("last time", "before", "earlier", "previously", "again", "history")):
+        plan.append(
+            {
+                "tool": "recall_investigations",
+                "args": {"question": question, "limit": 3},
+                "why": "what has already been investigated",
+            }
+        )
+
+    plan += [
         {
             "tool": "compare_baseline",
             "args": {"metric": outcome, "window_days": window},
@@ -92,12 +103,28 @@ def _draft_plan(state: InvestigationState) -> list[dict]:
     plan.append(
         {"tool": "trace_evidence", "args": {}, "why": "insights already stored with windows"}
     )
+    if any(word in text for word in ("similar", "wording", "which habit", "find")):
+        plan.append(
+            {
+                "tool": "semantic_search",
+                "args": {"q": question, "limit": 4},
+                "why": "wording-similar habit events",
+            }
+        )
     if any(word in text for word in ("test", "experiment", "try", "next", "should i")):
         plan.append(
             {
                 "tool": "recommend_next_experiment",
                 "args": {"limit": 2},
                 "why": "untested hypotheses already in the graph",
+            }
+        )
+    if any(word in text for word in ("should i test", "design", "create an experiment", "propose")):
+        plan.append(
+            {
+                "tool": "design_experiment",
+                "args": {"hypothesis": question, "behaviour": ""},
+                "why": "draft a proposal that a person must approve",
             }
         )
     return plan
@@ -185,10 +212,15 @@ def execute_selected_tools(state: InvestigationState, ctx: AgentContext) -> dict
     steps = list(state.get("steps", []))
     trace = list(state.get("trace", []))
     max_steps = int(ctx.get("max_steps") or 8)
+    max_ms = float(ctx.get("max_ms") or 8000)
+    started = time.perf_counter()
 
     for step in state.get("plan") or []:
         if len(steps) >= max_steps:
             trace.append({"tool": "budget", "ok": False, "why": "step budget reached"})
+            break
+        if (time.perf_counter() - started) * 1000 > max_ms:
+            trace.append({"tool": "budget", "ok": False, "why": "time budget reached"})
             break
         name = _step_tool(step)
         result = tools.invoke(name, ctx["store"], ctx["person_id"], step.get("args") or {})
@@ -327,6 +359,22 @@ def compose_grounded_answer(state: InvestigationState, ctx: AgentContext) -> dic
             }
         )
 
+    recalled = _step_data(state, "recall_investigations") or {}
+    prior = recalled.get("investigations") or []
+    if prior:
+        claims.append(
+            {
+                "kind": "observation",
+                "tool": "recall_investigations",
+                "text": (
+                    f"{len(prior)} earlier investigation(s) used similar wording; the most recent "
+                    f"asked “{str(prior[0].get('question') or '')[:70]}”."
+                ),
+                "n": len(prior),
+                "sources": [],
+            }
+        )
+
     candidates = (_step_data(state, "recommend_next_experiment") or {}).get("candidates") or []
     if candidates:
         claims.append(
@@ -387,6 +435,17 @@ def compose_grounded_answer(state: InvestigationState, ctx: AgentContext) -> dic
         "assessment": assessment,
     }
 
+    proposal = _step_data(state, "design_experiment") or {}
+    if proposal.get("proposalId"):
+        answer["proposal"] = {
+            "id": proposal["proposalId"],
+            "status": proposal.get("status"),
+            "name": (proposal.get("design") or {}).get("name"),
+            "requiresApproval": True,
+            "design": proposal.get("design"),
+        }
+        answer["next"] = "A proposal is waiting for your approval; nothing has been created."
+
     provider = ctx.get("provider")
     if provider is not None and not insufficient:
         try:
@@ -401,8 +460,14 @@ def compose_grounded_answer(state: InvestigationState, ctx: AgentContext) -> dic
 
 
 def persist_investigation_summary(state: InvestigationState, ctx: AgentContext) -> dict:
-    """Keep the summary in-process until the v2 schema can store it durably."""
+    """Keep the summary in the graph (schema v2) and in an in-process ring."""
     investigation_id = uuid.uuid4().hex[:12]
+    payload = {**state, "investigationId": investigation_id}
+    stored = None
+    try:
+        stored = memory.record(tools.connection(ctx["store"]), ctx["person_id"], payload)
+    except Exception:  # noqa: BLE001 - memory must never break an answer
+        stored = None
     RECENT_INVESTIGATIONS.appendleft(
         {
             "id": investigation_id,
@@ -412,4 +477,4 @@ def persist_investigation_summary(state: InvestigationState, ctx: AgentContext) 
             "trace": state.get("trace", []),
         }
     )
-    return {"investigation_id": investigation_id}
+    return {"investigation_id": investigation_id, "memoryStored": bool(stored)}

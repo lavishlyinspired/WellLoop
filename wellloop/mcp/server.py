@@ -11,11 +11,12 @@ raw read Cypher; these tools expose the product's questions instead.
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from .. import analytics
+from .. import analytics, approvals
 from ..config import get_settings
 from ..store import Store
 
@@ -71,6 +72,48 @@ async def get_experiment(experiment_id: str) -> str:
 @server.tool(description="Untested hypotheses ranked by relevance and feasibility")
 async def what_to_test_next() -> str:
     return _json(analytics.what_to_test_next(_get_store()._conn, get_settings().person_id))
+
+
+@server.tool(
+    description=(
+        "Draft an experiment proposal for a hypothesis. The proposal is stored as "
+        "pending; nothing is created until a person approves it in the app."
+    )
+)
+async def propose_experiment(hypothesis: str, behaviour: str = "") -> str:
+    settings = get_settings()
+    design = {
+        "name": hypothesis[:80],
+        "hypothesis": hypothesis,
+        "behaviour": behaviour,
+        "baselineDays": 14,
+        "interventionDays": 21,
+        "primaryOutcome": "sleep_onset_min",
+        "secondaryOutcome": "energy",
+        "confounders": [],
+    }
+    return _json(approvals.create(_get_store()._conn, settings.person_id, design))
+
+
+@server.tool(
+    description=(
+        "Approve a pending proposal and create its experiment. Refused unless the "
+        "operator sets WELLLOOP_MCP_WRITES=1 for this process."
+    )
+)
+async def approve_proposal(proposal_id: str) -> str:
+    if os.environ.get("WELLLOOP_MCP_WRITES") != "1":
+        return _json(
+            {
+                "error": "writes are disabled for MCP; set WELLLOOP_MCP_WRITES=1 to allow approvals",
+                "proposalId": proposal_id,
+            }
+        )
+    settings = get_settings()
+    try:
+        return _json(approvals.approve(_get_store()._conn, settings.person_id, proposal_id))
+    except ValueError as error:
+        return _json({"error": str(error), "proposalId": proposal_id})
 
 
 if __name__ == "__main__":

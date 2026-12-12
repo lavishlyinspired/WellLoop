@@ -134,13 +134,19 @@ so "caffeine today → sleep tonight → energy tomorrow" is a real path:
 
 ## How it works
 
-![How WellLoop works — Capture writes nodes into one Relate file (the database icon marks the store), read-only surfaces query it, and Experiments and Evidence sit underneath](docs/images/how-it-works.png)
+![How WellLoop works — a request-path spine (Check-in / Ask → FastAPI → LangGraph agent → Relate DB cylinder icon → Evidence) sits above a board where Capture writes nodes into one Relate file, read-only surfaces query that same file, and Experiment and Evidence sit underneath; labelled arrows mark where writes and reads cross the boundary](docs/images/how-it-works.png)
 
-The board reads left to right: **Capture** writes nodes into one Relate file, and the
-**read-only surfaces** query that same file — the labelled arrows mark where writes and
-reads cross the boundary. Underneath, **Reason** turns a question into Cypher,
-**Experiment** locks a plan before the data, and **Evidence** keeps the result attached to
-the days that produced it. None of the read-only surfaces can write.
+The board has two layers. The **spine across the top** is the request path: a
+surface calls FastAPI, the service hands the question to the LangGraph agent,
+and the agent queries one **Relate store** — the cylinder icon marks the
+database, `examples/demo.rl`. The labelled arrows on that spine show what
+crosses each hop (HTTP, tool calls, Cypher, rows).
+
+Underneath, the board reads left to right: **Capture** writes nodes into the
+single Relate file; the **read-only surfaces** query that same file with arrows
+marked `write` and `read only`; and **Reason**, **Experiment** and **Evidence**
+show what happens to a question once it reaches the graph. None of the
+read-only surfaces can write.
 
 The board is generated from [`docs/diagrams/how-it-works.html`](docs/diagrams/how-it-works.html),
 which is the editable source for this image.
@@ -196,9 +202,16 @@ explicitly out of scope.
 | Query it live in the app | whitelisted read-only Cypher presets with real rows and timing | `/api/relate/query/{id}`, `wellloop/relate_queries.py` |
 | Ask a question and get evidence | intent routing + real Cypher + Python statistics + exact query and timing | `/api/ask`, `wellloop/ask.py` |
 
-## Agentic investigation (2.0, phase 1)
+## Agentic investigation (2.0)
 
-Ask can run an open-ended investigation instead of only the curated intents:
+Ask can run an open-ended investigation instead of only the curated intents.
+The workflow is a bounded LangGraph state machine:
+
+```
+understand_question → load_person_context → plan_investigation → validate_plan
+→ execute_selected_tools → assess_evidence → (retry once if thin)
+→ compose_grounded_answer → persist_investigation_summary
+```
 
 ```bash
 curl -s -X POST localhost:8000/api/agent/investigate -H 'content-type: application/json' \
@@ -206,14 +219,28 @@ curl -s -X POST localhost:8000/api/agent/investigate -H 'content-type: applicati
   | jq '{framework, windowDays, steps: [.steps[].tool], summary: .answer.summary}'
 ```
 
-A bounded LangGraph workflow plans with the versioned read-only tools in
-`wellloop/tools/`, checks sample size and confounders, and returns claims with
-kinds, source dates and limits — or says the graph cannot support a conclusion.
-No tool can write; experiment design returns a proposal that needs approval.
-`GET /api/agent/tools` lists the contracts. In the UI there is one **Ask** box:
-free text runs the agent, while the suggestion chips keep their curated,
-deterministic fast paths. [`docs/AGENT_DESIGN.md`](docs/AGENT_DESIGN.md) covers
-the workflow, budgets and what remains on the 2.0 roadmap.
+**Orchestration at a glance** — what the agent is allowed to do, and where each
+piece lives:
+
+| Stage | Behaviour | Code |
+|---|---|---|
+| Plan | deterministic triggers add recall / semantic / experiment steps; a model may refine but never add a number | `wellloop/agents/nodes.py` |
+| Tools | 12 versioned tools across `read` and `proposal`; no `write` tool exists | `wellloop/tools/`, `GET /api/agent/tools` |
+| Budgets | 8 tool calls, 1 revision loop, 8 s wall clock, 50 rows per query, 6 planner steps | `wellloop/agents/graph.py` |
+| Grounding | every claim keeps `kind`, tool, `n` and source dates; the summary is computed, not written freely | `wellloop/agents/nodes.py` |
+| Memory | each investigation is written to `(:Investigation)` and cited on later questions | `wellloop/memory/` |
+| Approval | experiment design creates a pending proposal; only a person can approve it | `wellloop/approvals.py` |
+| Evidence | five named quality dimensions instead of one score | `wellloop/evidence/quality.py` |
+| Retrieval | offline hashed-trigram embeddings, optional pretrained provider | `wellloop/embeddings/` |
+| Schema | additive v2 migration, applied on startup, backed up once | `wellloop/migrations/` |
+| MCP | propose is safe; approve is gated behind `WELLLOOP_MCP_WRITES=1` | `wellloop/mcp/server.py` |
+
+No tool can write. `design_experiment` returns `requiresApproval: true`, and
+nothing is created until the proposal is approved in the UI (or through the
+gated MCP tool). In the UI there is one **Ask** box: free text runs the agent,
+while the suggestion chips keep their curated, deterministic fast paths.
+[`docs/AGENT_DESIGN.md`](docs/AGENT_DESIGN.md) covers the state machine, tools,
+budgets, migration and approval gate in full.
 
 ## Quick start
 

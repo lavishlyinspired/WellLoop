@@ -27,6 +27,17 @@ def store(demo_store_path: Path):
 
 
 @pytest.fixture
+def migrated_store(demo_store_path: Path):
+    """A store with the v2 additive schema applied (idempotent)."""
+    from wellloop import migrations
+
+    instance = Store(demo_store_path)
+    migrations.apply(instance._conn, demo_store_path)
+    yield instance
+    instance.close()
+
+
+@pytest.fixture
 def empty_conn(tmp_path: Path):
     connection = open_store(tmp_path / "empty.rl")
     yield connection

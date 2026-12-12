@@ -24,6 +24,7 @@ class InvestigationState(TypedDict, total=False):
     insufficient: bool
     answer: dict[str, Any]
     investigation_id: str
+    memoryStored: bool
 
 
 class AgentContext(TypedDict):

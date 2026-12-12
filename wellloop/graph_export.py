@@ -14,7 +14,8 @@ from .store import SCHEMA_PATH, split_statements
 Executor = Callable[[str], list[dict[str, Any]]]
 
 NODES_QUERY = (
-    "MATCH (n) RETURN id(n) AS id, labels(n) AS labels, properties(n) AS props "
+    "MATCH (n) WHERE NOT n:SchemaVersion "
+    "RETURN id(n) AS id, labels(n) AS labels, properties(n) AS props "
     "ORDER BY id(n)"
 )
 EDGES_QUERY = (

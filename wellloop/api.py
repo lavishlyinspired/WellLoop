@@ -20,10 +20,12 @@ from . import (
     agents,
     ai,
     analytics,
+    approvals,
     ask,
     experiments,
     graph_export,
     importing,
+    migrations,
     pdf,
     relate_queries,
     tools,
@@ -58,8 +60,16 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     if not settings.db_path.exists():
         build_demo(settings.db_path, person_id=settings.person_id)
+    try:
+        migrations.backup(settings.db_path)
+    except Exception:  # noqa: BLE001 - a backup failure must not block startup
+        pass
     app.state.settings = settings
     app.state.store = Store(settings.db_path)
+    try:
+        app.state.migration = migrations.apply(app.state.store._conn, settings.db_path)
+    except Exception as error:  # noqa: BLE001 - degrade memory, keep the app usable
+        app.state.migration = {"error": f"{type(error).__name__}: {error}"[:240]}
     yield
     app.state.store.close()
 
@@ -344,7 +354,7 @@ def experiment_markdown(value: dict, store_label: str) -> str:
 @app.get("/api/health")
 async def health() -> dict:
     store = _store()
-    nodes = store.execute_one("MATCH (n) RETURN count(*) AS n") or {"n": 0}
+    nodes = store.execute_one("MATCH (n) WHERE NOT n:SchemaVersion RETURN count(*) AS n") or {"n": 0}
     rels = store.execute_one("MATCH ()-[r]->() RETURN count(*) AS n") or {"n": 0}
     return {
         "status": "ok",
@@ -523,7 +533,7 @@ async def agent_tools() -> list[dict]:
 
 @app.post("/api/agent/investigate")
 async def agent_investigate(body: InvestigateIn) -> dict:
-    """Run one bounded investigation. Read-only; every claim carries its evidence.
+    """Run one bounded investigation. Read-only apart from its own summary record.
 
     This stays ``async`` on purpose: Relate connections are thread-affine, and a
     sync endpoint would run in the threadpool and lose the connection.
@@ -534,6 +544,63 @@ async def agent_investigate(body: InvestigateIn) -> dict:
 
         provider = OpenCodeProvider(app.state.settings)
     return agents.investigate(_store(), _person(), body.question, provider=provider)
+
+
+class ProposeIn(BaseModel):
+    hypothesis: str = Field(min_length=5, max_length=400)
+    behaviour: str = ""
+    baseline_days: int = Field(default=14, ge=7, le=60)
+    intervention_days: int = Field(default=21, ge=7, le=90)
+
+
+class RejectIn(BaseModel):
+    reason: str = ""
+
+
+@app.get("/api/agent/proposals")
+async def list_proposals() -> list[dict]:
+    return approvals.list_pending(_store()._conn, _person())
+
+
+@app.post("/api/agent/proposals")
+async def create_proposal(body: ProposeIn) -> dict:
+    design = {
+        "name": body.hypothesis[:80],
+        "hypothesis": body.hypothesis,
+        "behaviour": body.behaviour,
+        "baselineDays": body.baseline_days,
+        "interventionDays": body.intervention_days,
+        "primaryOutcome": "sleep_onset_min",
+        "secondaryOutcome": "energy",
+        "confounders": [],
+    }
+    return approvals.create(_store()._conn, _person(), design)
+
+
+@app.get("/api/agent/proposals/{proposal_id}")
+async def get_proposal(proposal_id: str) -> dict:
+    value = approvals.get(_store()._conn, proposal_id)
+    if not value:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    return value
+
+
+@app.post("/api/agent/proposals/{proposal_id}/approve")
+async def approve_proposal(proposal_id: str) -> dict:
+    try:
+        return approvals.approve(_store()._conn, _person(), proposal_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/agent/proposals/{proposal_id}/reject")
+async def reject_proposal(proposal_id: str, body: RejectIn | None = None) -> dict:
+    try:
+        return approvals.reject(
+            _store()._conn, proposal_id, (body.reason if body else "") or ""
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/search")

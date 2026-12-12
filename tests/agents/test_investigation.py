@@ -40,14 +40,18 @@ def test_the_answer_refuses_a_decline_the_data_does_not_show(store) -> None:
     assert "does not support a decline" in summary or "has not moved" in summary
 
 
-def test_investigation_is_read_only(store) -> None:
-    before = store.execute("MATCH (n) RETURN count(n) AS n")[0]["n"]
-    experiments = store.execute("MATCH (e:Experiment) RETURN count(e) AS n")[0]["n"]
+def test_investigation_never_touches_user_data(store) -> None:
+    labels = ("Day", "SleepSession", "MoodEntry", "HabitEvent", "Experiment")
+    before = {
+        label: store.execute(f"MATCH (n:{label}) RETURN count(n) AS n")[0]["n"] for label in labels
+    }
 
     agents.investigate(store, "demo-person", "What should I test next?")
 
-    assert store.execute("MATCH (n) RETURN count(n) AS n")[0]["n"] == before
-    assert store.execute("MATCH (e:Experiment) RETURN count(e) AS n")[0]["n"] == experiments
+    after = {
+        label: store.execute(f"MATCH (n:{label}) RETURN count(n) AS n")[0]["n"] for label in labels
+    }
+    assert after == before
 
 
 def test_missing_data_produces_an_honest_answer(empty_conn) -> None:

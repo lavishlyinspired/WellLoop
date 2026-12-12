@@ -187,4 +187,10 @@ def invoke(
 
 
 # Register the built-in tools on import.
-from . import evidence_tools, experiment_tools, graph_tools  # noqa: E402,F401
+from . import (  # noqa: E402,F401
+    evidence_tools,
+    experiment_tools,
+    graph_tools,
+    memory_tools,
+    retrieval_tools,
+)

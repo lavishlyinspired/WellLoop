@@ -5,6 +5,7 @@ from statistics import mean
 from typing import Any
 
 from .. import analytics
+from ..evidence import quality
 from . import ToolSpec, connection, fetch_rows, register
 
 METRICS = ["energy", "sleep_onset_min", "sleep_duration_min"]
@@ -163,34 +164,14 @@ def trace_evidence(store: Any, person_id: str, args: dict) -> dict:
 
 
 def assess_evidence(store: Any, person_id: str, args: dict) -> dict:
-    sample = int(args.get("sample_size") or 0)
-    missing = int(args.get("missing") or 0)
-    window = int(args.get("window_days") or 30)
-    notes: list[str] = []
-    if sample < 5:
-        level = "insufficient"
-        notes.append("fewer than 5 observations; no conclusion is defensible")
-    elif sample < 10:
-        level = "thin"
-        notes.append("5-9 observations; treat any difference as a hint")
-    else:
-        level = "usable"
-        notes.append(f"{sample} observations available in the window")
-    if missing:
-        notes.append(f"{missing} expected observations are missing and are not zeroes")
-    if window > 120:
-        notes.append("a long window mixes seasons and life changes")
-    return {
-        "level": level,
-        "sampleSize": sample,
-        "missing": missing,
-        "windowDays": window,
-        "notes": notes,
-        "rules": {
-            "association": "reported as an association, never as a cause",
-            "missing": "missing data is excluded, not treated as zero",
-        },
-    }
+    return quality.assess(
+        sample_size=int(args.get("sample_size") or 0),
+        missing=int(args.get("missing") or 0),
+        window_days=int(args.get("window_days") or 30),
+        confounders=int(args.get("confounders") or 0),
+        effect=args.get("effect"),
+        ci=args.get("ci") if isinstance(args.get("ci"), dict) else None,
+    )
 
 
 register(
@@ -283,6 +264,9 @@ register(
                 "sample_size": {"type": "integer", "minimum": 0},
                 "missing": {"type": "integer", "minimum": 0},
                 "window_days": {"type": "integer", "minimum": 1, "maximum": 365},
+                "confounders": {"type": "integer", "minimum": 0},
+                "effect": {"type": "number"},
+                "ci": {"type": "object"},
             },
             "additionalProperties": False,
         },

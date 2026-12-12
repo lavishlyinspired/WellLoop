@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import analytics
+from .. import approvals, analytics
 from . import ToolSpec, connection, register
 
 
@@ -61,26 +61,32 @@ def design_experiment(store: Any, person_id: str, args: dict) -> dict:
     baseline = int(args.get("baseline_days") or 14)
     intervention = int(args.get("intervention_days") or 21)
     name = hypothesis[:80] or behaviour[:80]
-    return {
-        "kind": "proposal",
-        "requiresApproval": True,
-        "created": False,
+    design = {
         "name": name,
         "hypothesis": hypothesis,
         "behaviour": behaviour,
-        "phases": [
-            {"type": "baseline", "days": baseline},
-            {"type": "intervention", "days": intervention},
-        ],
+        "baselineDays": baseline,
+        "interventionDays": intervention,
         "primaryOutcome": outcome,
+        "secondaryOutcome": "energy",
+        "confounders": [],
+    }
+    proposal = approvals.create(connection(store), person_id, design)
+    return {
+        "kind": "proposal",
+        "proposalId": proposal.get("id"),
+        "status": proposal.get("status"),
+        "requiresApproval": True,
+        "created": False,
+        "design": design,
         "guards": [
             "at least 5 logged nights per phase",
             "confounders recorded on the day they happen",
             "the analysis plan is locked before the first intervention day",
         ],
         "note": (
-            "This is a proposal only. Nothing is written until the person approves it "
-            "and the app creates the experiment."
+            "A pending proposal is saved. Nothing is created until a person approves it; "
+            "approval creates the experiment and writes an audit event."
         ),
     }
 

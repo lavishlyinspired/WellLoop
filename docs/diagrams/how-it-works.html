@@ -30,32 +30,74 @@
   .lede b { color: var(--ink); font-weight: 600; }
   .rule { height: 1px; background: var(--line); margin: 20px 0 22px; }
 
+  /* ---- request path spine ---- */
+  .pipeline {
+    display: flex; align-items: stretch; gap: 0;
+    margin: 0 0 22px; padding: 12px 14px;
+    background: linear-gradient(180deg, #0e131c 0%, #0b1018 100%);
+    border: 1px solid var(--line); border-radius: 12px;
+  }
+  .pstep {
+    flex: 1 1 0; min-width: 0;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 10px 13px; border-radius: 9px;
+    background: #101724; border: 1px solid #1c2534;
+  }
+  .pstep .role {
+    font: 700 8.5px/1 var(--sans); letter-spacing: 1.2px; text-transform: uppercase;
+    color: #6f7c92;
+  }
+  .pstep .what { display: flex; align-items: center; gap: 7px; }
+  .pstep .what svg { flex: 0 0 auto; }
+  .pstep .label { font: 650 12.5px/1.25 var(--sans); color: #dbe4f2; }
+  .pstep .note { font-size: 10px; color: #77839a; }
+  .pstep.hot { background: #0e1c1a; border-color: #1f4a42; }
+  .pstep.hot .role { color: #4f9d8d; }
+  .pstep.hot .label { color: var(--teal); }
+  .pstep.accent { border-color: #2b2a4d; background: #12132a; }
+  .pstep.accent .role { color: #8a7fd4; }
+  .pstep.accent .label { color: var(--violet); }
+  .parrow {
+    flex: 0 0 46px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px; color: #4d5a6e;
+  }
+  .parrow svg { width: 30px; height: 12px; }
+  .parrow small {
+    font: 700 7.5px/1 var(--sans); letter-spacing: 0.5px; text-transform: uppercase;
+    color: #6b7788;
+  }
+
   .board { display: flex; align-items: flex-start; gap: 16px; }
   .col { display: grid; gap: 18px; align-content: start; min-width: 0; }
   .col.w1 { flex: 0 0 336px; }
   .col.w2 { flex: 1 1 0; }
   .col.w3 { flex: 0 0 372px; }
   .gap {
-    flex: 0 0 54px;
-    display: flex; flex-direction: column; align-items: center; gap: 5px;
-    padding-top: 132px; color: #5d6b80;
+    flex: 0 0 76px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding-top: 132px; color: #8b96a8;
   }
-  .gap .arw { font-size: 22px; line-height: 1; color: #7d8ba1; }
+  .gap .arw { font-size: 0; line-height: 1; }
+  .gap .arw svg { width: 54px; height: 18px; display: block; }
   .gap small {
-    font: 700 8px/1.25 var(--sans); letter-spacing: 0.4px;
-    text-transform: uppercase; color: #7a8798; text-align: center;
+    font: 800 9px/1.25 var(--sans); letter-spacing: 0.6px;
+    text-transform: uppercase; color: #95a2b5; text-align: center;
   }
+  .gap.write .arw, .gap.write small { color: var(--teal); }
+  .gap.read .arw, .gap.read small { color: var(--violet); }
 
   /* vertical connectors between panels inside a column */
   .varrow {
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    margin: -6px 0; color: #5d6b80;
+    margin: -4px 0; color: #8b96a8;
   }
-  .varrow span { font-size: 17px; line-height: 1; color: #7d8ba1; }
+  .varrow span { font-size: 0; line-height: 1; }
+  .varrow span svg { width: 18px; height: 26px; display: block; }
   .varrow small {
-    font: 700 8px/1 var(--sans); letter-spacing: 0.8px;
-    text-transform: uppercase; color: #7a8798;
+    font: 800 9px/1 var(--sans); letter-spacing: 0.9px;
+    text-transform: uppercase; color: #95a2b5;
   }
+  .varrow span { color: var(--muted); }
 
   .panel {
     position: relative;
@@ -201,10 +243,59 @@
 </head>
 <body>
   <h1>How It Works</h1>
-  <p class="lede">One check-in writes nodes. The graph is the only place the app reasons from.
-    A question becomes <b>Cypher</b>, a hunch becomes a <b>locked experiment</b>, and every number keeps the
-    <b>path</b> back to the days that produced it.</p>
+  <p class="lede">The request path runs left to right: a surface calls the service, the service
+    hands the question to the <b>agent</b>, and the agent queries one <b>Relate store</b> — the
+    cylinder icon marks that database. A check-in writes nodes, a question becomes <b>Cypher</b>,
+    and every number keeps the <b>path</b> back to the days that produced it.</p>
   <div class="rule"></div>
+
+  <!-- ============ request path ============ -->
+  <div class="pipeline">
+    <div class="pstep">
+      <span class="role">Surface</span>
+      <span class="what"><span class="label">Check-in · Ask</span></span>
+      <span class="note">form, CSV import, free-text question</span>
+    </div>
+    <div class="parrow">
+      <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h24"/><path d="M21 2l5 4-5 4"/></svg>
+      <small>HTTP</small>
+    </div>
+    <div class="pstep">
+      <span class="role">Service</span>
+      <span class="what"><span class="label">FastAPI</span></span>
+      <span class="note">one process · store lock</span>
+    </div>
+    <div class="parrow">
+      <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h24"/><path d="M21 2l5 4-5 4"/></svg>
+      <small>tools</small>
+    </div>
+    <div class="pstep accent">
+      <span class="role">Orchestrator</span>
+      <span class="what"><span class="label">LangGraph agent</span></span>
+      <span class="note">plan → recall → query → answer</span>
+    </div>
+    <div class="parrow">
+      <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h24"/><path d="M21 2l5 4-5 4"/></svg>
+      <small>Cypher</small>
+    </div>
+    <div class="pstep hot">
+      <span class="role">Graph store</span>
+      <span class="what">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5cc4b0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6"/></svg>
+        <span class="label">Relate DB</span>
+      </span>
+      <span class="note">examples/demo.rl · one file</span>
+    </div>
+    <div class="parrow">
+      <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h24"/><path d="M21 2l5 4-5 4"/></svg>
+      <small>rows</small>
+    </div>
+    <div class="pstep">
+      <span class="role">Answer</span>
+      <span class="what"><span class="label">Evidence</span></span>
+      <span class="note">query + rows + timing</span>
+    </div>
+  </div>
 
   <div class="board">
     <!-- ============ column 1: capture ============ -->
@@ -242,7 +333,7 @@
       </section>
     </div>
 
-    <div class="gap"><span class="arw">→</span><small>write</small></div>
+    <div class="gap write"><span class="arw"><svg viewBox="0 0 54 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h42"/><path d="M37 3l9 6-9 6"/></svg></span><small>write</small></div>
 
     <!-- ============ column 2: store + reasoning ============ -->
     <div class="col w2">
@@ -287,7 +378,7 @@
         </div>
       </section>
 
-      <div class="varrow"><span>↓</span><small>read-only queries</small></div>
+      <div class="varrow"><span><svg viewBox="0 0 18 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v19"/><path d="M4 17l5 6 5-6"/></svg></span><small>read-only queries</small></div>
 
       <section class="panel">
         <div class="ptitle"><span>3 · Reason</span><span class="num">query</span></div>
@@ -328,7 +419,7 @@
       </section>
     </div>
 
-    <div class="gap"><span class="arw">→</span><small>read only</small></div>
+    <div class="gap read"><span class="arw"><svg viewBox="0 0 54 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h42"/><path d="M37 3l9 6-9 6"/></svg></span><small>read only</small></div>
 
     <!-- ============ column 3: read-only surfaces + evidence ============ -->
     <div class="col w3">
@@ -344,7 +435,7 @@
         <p class="ro"><b>Read, never write.</b> Every surface rejects <code class="mono">CREATE / MERGE / SET / DELETE</code> before it reaches the file.</p>
       </section>
 
-      <div class="varrow"><span>↓</span><small>check-ins</small></div>
+      <div class="varrow"><span><svg viewBox="0 0 18 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v19"/><path d="M4 17l5 6 5-6"/></svg></span><small>check-ins</small></div>
 
       <section class="panel">
         <div class="ptitle"><span>5 · Experiment</span><span class="num">eval</span></div>
@@ -376,7 +467,7 @@
         </div>
       </section>
 
-      <div class="varrow"><span>↓</span><small>derive</small></div>
+      <div class="varrow"><span><svg viewBox="0 0 18 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v19"/><path d="M4 17l5 6 5-6"/></svg></span><small>derive</small></div>
 
       <section class="panel">
         <div class="ptitle"><span>6 · Evidence</span><span class="num">prove</span></div>

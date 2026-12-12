@@ -78,6 +78,7 @@ def investigate(
     provider: Any = None,
     max_steps: int = 8,
     max_loops: int = 1,
+    max_ms: float = 8000.0,
 ) -> dict:
     """Run one bounded investigation and return the answer plus its trace."""
     started = time.perf_counter()
@@ -88,6 +89,7 @@ def investigate(
         "provider": provider,
         "max_steps": max(1, min(int(max_steps), 10)),
         "max_loops": max(0, min(int(max_loops), 2)),
+        "max_ms": max(500.0, float(max_ms)),
     }
     initial: dict = {
         "question": question,
@@ -123,10 +125,12 @@ def investigate(
         "steps": steps,
         "trace": final.get("trace", []),
         "notes": final.get("notes", []),
+        "memoryStored": bool(final.get("memoryStored")),
         "budget": {
             "maxSteps": ctx["max_steps"],
             "stepsUsed": len(steps),
             "maxLoops": ctx["max_loops"],
+            "maxMs": ctx["max_ms"],
         },
         "ms": round((time.perf_counter() - started) * 1000, 2),
     }

@@ -28,12 +28,22 @@ def _node_key(labels: list[str], props: dict) -> str:
     return _stable({"labels": sorted(labels), "props": props})
 
 
+BOOKKEEPING_LABELS = ("SchemaVersion",)
+
+
 def graph_fingerprint(conn: relate.Connection) -> dict[str, Any]:
-    """Return a stable hash, counts and label histogram for the whole graph."""
+    """Return a stable hash, counts and label histogram for the whole graph.
+
+    Bookkeeping nodes written by the migration runner are excluded: they record
+    which migrations have been applied, not the demo data, so opening a store
+    must not change its fingerprint.
+    """
+    where = " AND ".join(f"NOT n:{label}" for label in BOOKKEEPING_LABELS)
     node_rows = [
         dict(row)
         for row in conn.execute(
-            "MATCH (n) RETURN labels(n) AS labels, properties(n) AS props"
+            f"MATCH (n) WHERE {where} "
+            "RETURN labels(n) AS labels, properties(n) AS props"
         ).fetchall()
     ]
 
@@ -56,6 +66,7 @@ def graph_fingerprint(conn: relate.Connection) -> dict[str, Any]:
         for row in conn.execute(
             """
             MATCH (a)-[r]->(b)
+            WHERE NOT a:SchemaVersion AND NOT b:SchemaVersion
             RETURN labels(a) AS al, properties(a) AS ap,
                    labels(b) AS bl, properties(b) AS bp,
                    type(r) AS type, properties(r) AS props

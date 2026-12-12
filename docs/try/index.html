@@ -1,510 +1,283 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>WellLoop — try the graph in your browser</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WellLoop · Relate Graph Studio</title>
 <script>
-  // The standalone GitHub Pages copy duplicates the app's own /run page. On
-  // Pages it redirects; served by the app (the same file at /run/) it runs.
-  if (location.hostname.endsWith("github.io")) {
-    location.replace("https://wellloop.graphowl.app/#run");
-  }
+  if (location.hostname.endsWith("github.io")) location.replace("https://wellloop.graphowl.app/#run");
 </script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%236656c9'/%3E%3Cpath%20d='M8%2011l4%2010%204-7%204%207%204-10'%20stroke='%23fff'%20stroke-width='2.5'%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>
-  :root {
-    --ink: #302d3a;
-    --muted: #898493;
-    --line: #eee8f0;
-    --paper: #fffdfd;
-    --canvas: #f7f5fb;
-    --lav: #eee8ff;
-    --violet: #6656c9;
-    --shadow: 0 18px 50px rgba(68, 54, 100, 0.1);
-    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    min-height: 100vh;
-    background:
-      radial-gradient(1000px 600px at 12% 0%, #efe9ff, transparent 60%),
-      radial-gradient(900px 600px at 92% 10%, #e6f0ff, transparent 60%),
-      radial-gradient(700px 500px at 60% 110%, #ffe9f1, transparent 60%),
-      var(--canvas);
-    color: var(--ink);
-    font: 14px/1.55 var(--sans);
-  }
-  a { color: var(--violet); }
-  .page { max-width: 1180px; margin: 0 auto; padding: 24px 22px 40px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-  .brand { display: flex; align-items: center; gap: 10px; font: 600 20px/1 var(--serif); letter-spacing: -0.5px; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: #5cc4b0; box-shadow: 0 0 0 4px rgba(92, 196, 176, 0.18); }
-  .nav { display: flex; gap: 16px; font-size: 12px; }
-  .intro { max-width: 760px; margin-bottom: 18px; }
-  .eyebrow { font-size: 9px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #8274c5; margin-bottom: 7px; }
-  h1 { font: 500 32px/1.1 var(--serif); letter-spacing: -0.7px; margin: 0 0 7px; }
-  .intro p { margin: 0; color: var(--muted); font-size: 13px; max-width: 680px; }
-  .status { margin-top: 14px; display: inline-block; padding: 8px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 11.5px; color: var(--muted); box-shadow: var(--shadow); }
-  .status.ok { color: #2f7d67; border-color: #cdeadd; background: #f2fbf7; }
-  .status.bad { color: #a3485c; border-color: #f2d3da; background: #fff5f7; }
-  .layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 14px; align-items: stretch; min-height: calc(100dvh - 210px); }
-  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); }
-  .presets-card { padding: 14px; display: flex; flex-direction: column; min-height: 0; }
-  .presets-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .presets-head h2 { margin: 0; }
-  .count { font: 600 10px/1 var(--mono); color: var(--muted); background: #f4f1fa; border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; }
-  .filter { margin: 10px 0 8px; width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font: 11.5px var(--sans); background: #fff; color: var(--ink); }
-  .filter:focus { outline: none; border-color: #cfc0f2; box-shadow: 0 0 0 3px #f1ecfd; }
-  .presets-card h2, .console-head h2 { margin: 0 0 10px; font: 600 17px/1.2 var(--serif); }
-  .console-title { display: flex; align-items: center; gap: 8px; }
-  .console-title h2 { margin: 0; }
-  .presets { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px;
-    flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
-  .preset button {
-    width: 100%; text-align: left; border: 1px solid var(--line); background: #fff;
-    border-radius: 12px; padding: 9px 11px; cursor: pointer; color: var(--ink); font: 600 12px/1.3 var(--sans);
-  }
-  .preset button:hover { border-color: #cfc0f2; background: #faf7ff; }
-  .preset.active button { border-color: #cfc0f2; background: var(--lav); color: #5a4bb0; }
-  .preset button:disabled { opacity: 0.45; cursor: wait; }
-  .preset p { margin: 4px 2px 0; font-size: 10.5px; line-height: 1.45; color: var(--muted); }
-  .preset .file { font-size: 9.5px; color: #a49db1; }
-  .console-card { padding: 14px; display: flex; flex-direction: column; min-height: 0; }
-  .console-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
-  .tool {
-    border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; cursor: pointer;
-    background: #fff; color: #5f596e; font: 600 11px/1 var(--sans);
-  }
-  .tool:hover { border-color: #cfc0f2; background: #faf7ff; color: var(--violet); }
-  .tool.primary {
-    border: 0; background: linear-gradient(120deg, #7668dc, #5d69ee); color: #fff;
-    box-shadow: 0 8px 20px rgba(102, 86, 201, 0.28);
-  }
-  #cypher {
-    width: 100%; min-height: 170px; resize: vertical; margin: 10px 0 8px;
-    border: 1px solid #2e2939; border-radius: 13px; padding: 13px 14px;
-    background: #302d3a; color: #f8f3ff; font: 11.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  .meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 10.5px; color: var(--muted); margin-bottom: 10px; }
-  .meta-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .meta-left b { font-weight: 600; color: #4a4458; white-space: nowrap; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: #5cc4b0; flex: 0 0 auto; }
-  .dot.bad { background: #d0617a; }
-  .result th.num, .result td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .preset.edited button { border-color: #e0d3f7; background: #faf7ff; }
-  .error { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff5f7; border: 1px solid #f2d3da; color: #a3485c; font-size: 11.5px; white-space: pre-wrap; }
-  .result { flex: 1 1 auto; min-height: 0; overflow: auto; margin-top: 6px; border-top: 1px solid var(--line); }
-  .result table { border-collapse: separate; border-spacing: 0; }
-  .result th { position: sticky; top: 0; background: #fff; z-index: 1; }
-  .result tbody tr:nth-child(even) { background: #fbfaff; }
-  .result td { border-bottom: 1px solid var(--line); }
-  .empty-hint { color: var(--muted); font-size: 12px; padding: 20px 2px; margin: 0; }
-  kbd { font: 600 10px/1 var(--mono); border: 1px solid #d9d2e7; border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px; background: #fff; color: #5a4bb0; }
-  .badge { font: 600 9.5px/1 var(--sans); color: #2f7d67; background: #f2fbf7; border: 1px solid #cdeadd; border-radius: 999px; padding: 5px 9px; }
-  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 8.5px; letter-spacing: 0.09em; text-transform: uppercase; color: #aaa4b8; font-weight: 800; }
-  tbody tr:hover { background: #fbf9ff; }
-  td { white-space: nowrap; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
-  ul.value { margin: 0; padding-left: 14px; }
-  .empty { color: var(--muted); font-size: 12px; padding: 10px 2px; }
-  footer { margin-top: 26px; font-size: 11px; color: var(--muted); }
-
-  /* Embedded in the app's Run page (iframe): the app already has a title bar,
-     so drop this page's own chrome and keep the two work surfaces. */
-  html.embedded .page { max-width: none; padding: 14px 16px 20px; }
-  html.embedded header { display: none; }
-  html.embedded .intro { margin: 0 0 12px; max-width: none; }
-  html.embedded .intro h1,
-  html.embedded .intro p,
-  html.embedded .eyebrow { display: none; }
-  html.embedded .status { margin-top: 0; box-shadow: none; }
-  @media (max-width: 820px) {
-    .layout { grid-template-columns: 1fr; }
-    .console-card { order: 1; }
-    .presets-card { order: 2; }
-    h1 { font-size: 30px; }
-    body { font-size: 13px; }
-    .page { padding: 16px 14px 32px; }
-    header { flex-direction: column; align-items: flex-start; gap: 10px; }
-    .nav { flex-wrap: wrap; gap: 10px; font-size: 11.5px; }
-    #cypher { min-height: 150px; }
-    .console-head { align-items: flex-start; }
-  }
+:root{color-scheme:light;--ink:#202333;--muted:#788093;--line:#e7e9f0;--paper:#fff;--canvas:#f3f4f8;--lav:#f0edff;--violet:#6657d9;--shadow:0 14px 38px rgba(31,36,57,.07);--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 8% -12%,#e9e5ff,transparent 62%),radial-gradient(760px 480px at 100% 0%,#e5f2f2,transparent 60%),var(--canvas);color:var(--ink);font:13px/1.55 var(--sans)}
+a{color:var(--violet);text-decoration:none}a:hover{text-decoration:underline}
+.page{max-width:1540px;margin:0 auto;padding:25px 30px 34px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:11px;font-size:17px;font-weight:750;letter-spacing:-.5px}
+.brand-mark{width:12px;height:12px;border-radius:4px;background:linear-gradient(135deg,#7c6af0,#40c4a5);box-shadow:0 0 0 5px #e9e6ff}
+.nav{display:flex;gap:19px;font-size:12px;font-weight:600;color:#737b8e}
+.intro{max-width:100%;margin-bottom:18px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.eyebrow{font-size:9px;font-weight:800;letter-spacing:1.7px;text-transform:uppercase;color:#7770c5;margin-bottom:5px}
+h1{font-size:25px;line-height:1.15;letter-spacing:-.8px;margin:0 0 4px;font-weight:750}
+.intro p{margin:0;color:var(--muted);font-size:12px;max-width:590px}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.fact{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #e3e6ee;border-radius:8px;background:rgba(255,255,255,.8);font:650 10px var(--sans);color:#5b6376;white-space:nowrap}
+.fact span{font:700 9px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:#9aa1b1}
+.fact b{font:700 11px var(--mono);color:#3f4658}
+.fact.live{border-color:#cfeae0;background:#f3fbf8;color:#2f7a66}
+.fact.live b{color:#1f6b58}
+.status{display:inline-flex;align-items:center;gap:8px;margin-top:0;padding:8px 12px;border:1px solid #dfe8e6;border-radius:9px;background:#f7fffc;color:#438477;font-size:10.5px;font-weight:650}
+.status:before{content:"";width:7px;height:7px;border-radius:50%;background:#25b18e;box-shadow:0 0 0 3px #dff6ee}
+.status.bad{color:#a3485c;background:#fff5f7;border-color:#f2d3da}
+.status.bad:before{background:#d0617a;box-shadow:0 0 0 3px #fbe5e9}
+.layout{display:grid;grid-template-columns:285px minmax(0,1fr);gap:14px;align-items:stretch;min-height:calc(100dvh - 190px)}
+.card{background:rgba(255,255,255,.95);border:1px solid #e5e7ee;border-radius:15px;box-shadow:var(--shadow)}
+.presets-card{padding:17px;display:flex;flex-direction:column;min-height:0}
+.presets-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.presets-head h2,.console-head h2{margin:0;font-size:13px;font-weight:750;letter-spacing:-.2px}
+.count{font:650 10px var(--mono);color:#777e91;background:#f2f3f7;border:1px solid #e8eaf0;border-radius:6px;padding:4px 7px}
+.filter{margin:13px 0 12px;width:100%;border:1px solid #e5e7ef;border-radius:8px;padding:9px 10px;font:11.5px var(--sans);background:#f9fafc;color:var(--ink)}
+.filter::placeholder{color:#a0a6b5}
+.filter:focus{outline:none;border-color:#aaa0f0;box-shadow:0 0 0 3px #f0edff;background:#fff}
+.presets{list-style:none;margin:0;padding:0;display:grid;gap:8px;flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:3px}
+.preset button{width:100%;text-align:left;border:1px solid #e9eaf0;background:#fff;border-radius:9px;padding:10px 11px;cursor:pointer;color:#30364a;font:650 11.5px/1.35 var(--sans);transition:background .15s,border-color .15s,transform .15s}
+.preset button:hover{border-color:#c9c3f3;background:#faf9ff;transform:translateY(-1px)}
+.preset.active button{border-color:#c9c2f5;background:#f2efff;color:#5549bd;box-shadow:inset 3px 0 #7568e6}
+.preset button:disabled{opacity:.45;cursor:wait}
+.preset p{margin:5px 3px 0;font-size:10.5px;line-height:1.45;color:#858c9d}
+.preset .file{font-size:9px;color:#a0a5b2}
+.console-card{padding:17px;display:flex;flex-direction:column;min-height:0}
+.console-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:13px;border-bottom:1px solid #eff0f4}
+.console-title{display:flex;align-items:center;gap:9px}
+.console-title h2{font-size:14px}
+.badge{font:650 9px var(--sans);color:#278b75;background:#eaf8f3;border:1px solid #d4f0e5;border-radius:5px;padding:4px 7px;text-transform:uppercase;letter-spacing:.45px}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap}
+.tool{border:1px solid #e5e7ee;border-radius:7px;padding:8px 10px;cursor:pointer;background:#fff;color:#626b7e;font:650 10.5px/1 var(--sans);transition:all .15s}
+.tool:hover{border-color:#c8c1f2;background:#f8f6ff;color:var(--violet)}
+.tool:disabled{opacity:.4;cursor:not-allowed}
+.tool.primary{border:1px solid #5d51ca;background:linear-gradient(135deg,#7568e4,#5e58c9);color:#fff;box-shadow:0 5px 12px rgba(102,86,201,.2);padding-left:15px;padding-right:15px}
+.tool.primary:hover{background:linear-gradient(135deg,#6659d5,#5149b7);transform:translateY(-1px)}
+#cypher{width:100%;min-height:220px;resize:vertical;margin:13px 0 9px;border:1px solid #272b3a;border-radius:10px;padding:16px 17px;background:#202432;color:#e7eaf4;font:12px/1.75 var(--mono);tab-size:2;box-shadow:inset 0 1px 5px rgba(0,0,0,.16);caret-color:#9d91ff}
+#cypher:focus{outline:none;border-color:#8175e8;box-shadow:0 0 0 3px rgba(117,104,228,.13),inset 0 1px 5px rgba(0,0,0,.16)}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10px;color:#858c9d;margin-bottom:10px;min-height:22px}
+.meta-left{display:flex;align-items:center;gap:8px;min-width:0}
+.meta-left b{font-weight:700;color:#51596c;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:#25b18e;flex:0 0 auto}
+.dot.bad{background:#d0617a}
+.error{margin:0 0 10px;padding:10px 12px;border-radius:8px;background:#fff4f5;border:1px solid #f3d5dc;color:#a3485c;font-size:11px;white-space:pre-wrap}
+.result{flex:1 1 auto;min-height:150px;overflow:auto;margin-top:2px;border:1px solid #eceef3;border-radius:9px;background:#fff}
+.result table{border-collapse:separate;border-spacing:0}
+.result th{position:sticky;top:0;background:#f7f8fb;z-index:1}
+.result tbody tr:nth-child(even){background:#fafbfe}
+.result td{border-bottom:1px solid #eff0f4}
+.empty-hint{color:#9299a9;font-size:11.5px;padding:24px 18px;margin:0}
+kbd{font:650 9px var(--mono);border:1px solid #d9dce5;border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fff;color:#5a4bb0}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid #eceef3;vertical-align:top}
+th{font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:#9299a9;font-weight:800}
+tbody tr:hover{background:#f5f4ff}
+td{white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis;color:#495166}
+.result th.num,.result td.num{text-align:right;font-variant-numeric:tabular-nums}
+ul.value{margin:0;padding-left:14px}
+.empty{color:#9299a9;font-size:11px;padding:10px 2px}
+footer{margin-top:18px;font-size:10px;color:#9a9faf}
+html.embedded body{background:linear-gradient(135deg,#f4f5f9,#f1f2f8)}
+html.embedded .page{max-width:none;padding:12px 14px 16px}
+html.embedded header{display:none}
+html.embedded .intro{margin:0 0 11px;max-width:none;gap:14px}
+html.embedded .intro h1{font-size:17px;margin:0}
+html.embedded .eyebrow{font-size:8px;margin-bottom:3px}
+html.embedded .intro p{display:none}
+html.embedded .facts{margin-left:auto}
+html.embedded .status{margin-top:0}
+html.embedded .layout{min-height:calc(100dvh - 90px);grid-template-columns:255px minmax(0,1fr);gap:11px}
+html.embedded .card{border-radius:12px}
+html.embedded .presets-card,html.embedded .console-card{padding:13px}
+html.embedded #cypher{min-height:190px}
+html.embedded footer{display:none}
+@media(max-width:900px){.page{padding:18px 15px 25px}.layout,html.embedded .layout{grid-template-columns:1fr;min-height:auto}.presets-card{order:2;max-height:360px}.console-card{order:1}#cypher{min-height:170px}.console-head{align-items:flex-start}.intro{align-items:flex-start;flex-direction:column;gap:10px}}
+@media(max-width:560px){.page{padding:13px 10px 20px}.toolbar{width:100%}.tool{flex:1}.tool.primary{flex:1.2}.console-card,.presets-card{padding:12px}#cypher{font-size:11px;min-height:155px}.meta{align-items:flex-start;flex-direction:column;gap:3px}.result{min-height:130px}}
 </style>
 </head>
 <body>
 <div class="page">
-  <header>
-    <div class="brand"><span class="dot"></span>WellLoop</div>
-    <nav class="nav">
-      <a href="../">← Back to WellLoop</a>
-      <a href="../demo/wellloop-3d.html">3D graph</a>
-      <a href="https://github.com/lavishlyinspired/WellLoop">GitHub</a>
-    </nav>
-  </header>
-
-  <main>
-    <section class="intro">
-      <div class="eyebrow">Relate WebAssembly · no install · no server</div>
-      <h1>Query the wellness graph.</h1>
-      <p>
-        The same single-file store the app uses, loaded into Relate's WebAssembly
-        build in this tab. Run a preset or edit the Cypher. Nothing is sent anywhere.
-      </p>
-      <div id="status" class="status">Starting Relate…</div>
-    </section>
-
-    <div class="layout">
-      <aside class="card presets-card">
-        <div class="presets-head"><h2>Presets</h2><span id="preset-count" class="count">0</span></div>
-        <input id="preset-filter" class="filter" type="search" placeholder="Filter presets…" autocomplete="off" aria-label="Filter presets" />
-        <ul id="presets" class="presets"></ul>
-      </aside>
-
-      <section class="card console-card">
-        <div class="console-head">
-          <div class="console-title"><h2>Cypher</h2><span id="source-badge" class="badge" hidden>live store</span></div>
-          <div class="toolbar">
-            <button class="tool" id="reset" type="button" hidden title="Restore the preset's query">Reset</button>
-            <button class="tool" id="copy" type="button">Copy</button>
-            <button class="tool" id="csv" type="button" disabled>CSV</button>
-            <button class="tool" id="share" type="button">Share</button>
-            <button class="tool primary" id="run" type="button" disabled title="Run (⌘↵)">Run ▸</button>
-          </div>
-        </div>
-        <textarea id="cypher" spellcheck="false" aria-label="Cypher query"></textarea>
-        <div class="meta">
-          <span class="meta-left"><i class="dot" id="status-dot"></i><b id="preset-name">Ready</b><span id="elapsed" aria-live="polite">pick a preset to see timing</span></span>
-          <span id="source"></span>
-        </div>
-        <div id="error" class="error" hidden></div>
-        <div id="result" class="result"><p class="empty-hint">Pick a preset or write Cypher, then press <kbd>⌘</kbd> <kbd>↵</kbd>.</p></div>
-      </section>
+<header>
+  <div class="brand"><span class="brand-mark"></span>WellLoop <span style="font-weight:500;color:#8990a0">/ Graph Studio</span></div>
+  <nav class="nav">
+    <a href="../">← Back to WellLoop</a>
+    <a href="../demo/wellloop-3d.html">3D graph</a>
+    <a href="https://github.com/lavishlyinspired/WellLoop">GitHub</a>
+  </nav>
+</header>
+<main>
+  <section class="intro">
+    <div>
+      <div class="eyebrow">Relate WebAssembly · local execution</div>
+      <h1>Explore the knowledge graph.</h1>
+      <p>Run Cypher directly against the WellLoop graph. Choose an example or write your own query; execution stays in this browser.</p>
     </div>
-  </main>
-
-  <footer>
-    Runs entirely in your browser with Relate's WebAssembly build. The full app,
-    read-only MCP server and tests are in the repository.
-  </footer>
+    <div id="status" class="status">Starting Relate…</div>
+    <div id="facts" class="facts"></div>
+  </section>
+  <div class="layout">
+    <aside class="card presets-card">
+      <div class="presets-head"><h2>Query library</h2><span id="preset-count" class="count">0</span></div>
+      <input id="preset-filter" class="filter" type="search" placeholder="Find a query…" autocomplete="off" aria-label="Filter presets">
+      <ul id="presets" class="presets"></ul>
+    </aside>
+    <section class="card console-card">
+      <div class="console-head">
+        <div class="console-title"><h2>Cypher workspace</h2><span id="source-badge" class="badge" hidden>Live graph</span></div>
+        <div class="toolbar">
+          <button class="tool" id="reset" type="button" hidden>Reset</button>
+          <button class="tool" id="copy" type="button">Copy</button>
+          <button class="tool" id="csv" type="button" disabled>Export CSV</button>
+          <button class="tool" id="share" type="button">Share query</button>
+          <button class="tool primary" id="run" type="button" disabled>Run query ↗</button>
+        </div>
+      </div>
+      <textarea id="cypher" spellcheck="false" aria-label="Cypher query" placeholder="// Write a Cypher query…"></textarea>
+      <div class="meta">
+        <span class="meta-left"><i class="dot" id="status-dot"></i><b id="preset-name">Ready</b><span id="elapsed" aria-live="polite">Choose a query to begin</span></span>
+        <span id="source"></span>
+      </div>
+      <div id="error" class="error" hidden></div>
+      <div id="result" class="result"><p class="empty-hint">Choose a query from the library or write Cypher, then press <kbd>⌘</kbd> <kbd>↵</kbd>.</p></div>
+    </section>
+  </div>
+</main>
+<footer>Powered by Relate WebAssembly · Queries execute locally in your browser.</footer>
 </div>
 
 <script type="module">
-  import init, { RelateDb } from "./vendor/relate.js";
-  import { isWasmTrap } from "./vendor/trap.js";
-  import { loadGraph, relateVersion, PRESETS } from "./graph.js";
+import init, { RelateDb } from "./vendor/relate.js";
+import { isWasmTrap } from "./vendor/trap.js";
+import { loadGraph, relateVersion, PRESETS } from "./graph.js";
 
-  const $ = (id) => document.getElementById(id);
-  const status = $("status");
-  const editor = $("cypher");
-  const runButton = $("run");
-  const csvButton = $("csv");
-  let db = null;
-  let dead = false;
-  let currentParams = null;
-  let active = null;
-  let lastResult = null;
+const $ = (id) => document.getElementById(id);
+const status = $("status"), editor = $("cypher"), runButton = $("run"), csvButton = $("csv");
+let db = null, dead = false, currentParams = null, active = null, lastResult = null;
 
-  function setStatus(text, cls) {
-    status.textContent = text;
-    status.className = "status" + (cls ? " " + cls : "");
+function setStatus(message, cls) { status.textContent = message; status.className = "status" + (cls ? " " + cls : ""); }
+function cell(value) {
+  if (value === null || value === undefined) { const span=document.createElement("span"); span.className="empty"; span.textContent="null"; return span; }
+  if (Array.isArray(value)) {
+    if (!value.length) return document.createTextNode("[]");
+    if (value.every(x => x === null || typeof x !== "object")) { const ul=document.createElement("ul"); ul.className="value"; for(const x of value){const li=document.createElement("li");li.textContent=String(x);ul.append(li);} return ul; }
+    return document.createTextNode(JSON.stringify(value));
   }
-
-  function shorten(value, limit = 120) {
-    const text = value.length > limit ? value.slice(0, limit - 1) + "…" : value;
-    return text;
+  return document.createTextNode(typeof value === "object" ? JSON.stringify(value) : String(value));
+}
+function showError(message, ms) {
+  lastResult=null; csvButton.disabled=true; $("status-dot").className="dot bad";
+  $("error").hidden=false; $("error").textContent=message; $("result").replaceChildren();
+  $("elapsed").textContent=`Error after ${ms} ms`;
+}
+function render(result, ms) {
+  $("error").hidden=true; $("status-dot").className="dot"; lastResult=result;
+  const rows=result.rows||[]; csvButton.disabled=!rows.length;
+  const out=$("result"); out.replaceChildren();
+  $("elapsed").textContent=`${rows.length} row${rows.length===1?"":"s"} · ${ms} ms`;
+  if(!result.columns?.length||!rows.length){
+    const p=document.createElement("p");p.className="empty";
+    const changed=Object.entries(result.stats||{}).filter(([,v])=>v).map(([k,v])=>`${k.replaceAll("_"," ")}: ${v}`);
+    p.textContent=changed.length?`No rows. ${changed.join(", ")}.`:"No rows returned.";
+    out.append(p);return;
   }
-
-  function cell(value) {
-    if (value === null || value === undefined) {
-      const span = document.createElement("span");
-      span.className = "empty";
-      span.textContent = "null";
-      return span;
-    }
-    if (Array.isArray(value)) {
-      if (!value.length) return document.createTextNode("[]");
-      if (value.every((item) => item === null || typeof item !== "object")) {
-        const list = document.createElement("ul");
-        list.className = "value";
-        for (const item of value) {
-          const li = document.createElement("li");
-          li.textContent = String(item);
-          list.append(li);
-        }
-        return list;
-      }
-      return document.createTextNode(JSON.stringify(value));
-    }
-    if (typeof value === "object") return document.createTextNode(JSON.stringify(value));
-    return document.createTextNode(String(value));
+  const table=document.createElement("table"),head=table.createTHead().insertRow();
+  const numeric=new Set(result.columns.filter(c=>rows.every(r=>r[c]===null||typeof r[c]==="number")));
+  for(const column of result.columns){const th=document.createElement("th");th.scope="col";th.textContent=column;if(numeric.has(column))th.classList.add("num");head.append(th);}
+  const body=table.createTBody();
+  for(const row of rows){const tr=body.insertRow();for(const column of result.columns){const td=tr.insertCell();if(numeric.has(column))td.classList.add("num");td.append(cell(row[column]));}}
+  out.append(table);
+}
+function execute() {
+  if(!db||dead)return; const query=editor.value.trim(); if(!query)return;
+  const started=performance.now();
+  try{
+    const result=JSON.parse(db.execute(query,currentParams?JSON.stringify(currentParams):null));
+    const ms=Math.round(performance.now()-started); if(result.error){showError(result.error,ms);return;} render(result,ms);
+  }catch(error){
+    if(isWasmTrap(error)){dead=true;setStatus("Relate stopped after a WebAssembly trap. Reload the page to restart.","bad");}
+    showError(String(error?.message||error),Math.round(performance.now()-started));
   }
-
-  function showError(message, ms) {
-    lastResult = null;
-    if (csvButton) csvButton.disabled = true;
-    const dot = $("status-dot");
-    if (dot) dot.className = "dot bad";
-    $("error").hidden = false;
-    $("error").textContent = message;
-    $("result").replaceChildren();
-    $("elapsed").textContent = `Error after ${ms} ms`;
+}
+function updateDirty(){
+  const dirty=Boolean(active)&&editor.value.trim()!==active.cypher.trim();
+  $("reset").hidden=!dirty;
+  $("preset-name").textContent=active?`${active.title}${dirty?" · edited":""}`:"Custom query";
+  document.querySelector(".preset.active")?.classList.toggle("edited",dirty);
+}
+function activate(preset,run=false){
+  active=preset;editor.value=preset.cypher;currentParams=preset.params||null;
+  document.querySelectorAll(".preset").forEach(item=>item.classList.toggle("active",item.dataset.id===preset.id));
+  updateDirty();if(run)execute();
+}
+function buildPresets(){
+  const list=$("presets");
+  for(const preset of PRESETS){
+    const item=document.createElement("li");item.className="preset";item.dataset.id=preset.id;
+    const button=document.createElement("button");button.type="button";button.textContent=preset.title;button.disabled=true;
+    button.addEventListener("click",()=>activate(preset,true));
+    const explain=document.createElement("p");explain.textContent=preset.explain;
+    const file=document.createElement("p");file.className="file";
+    const link=document.createElement("a");link.href=preset.url;link.textContent=preset.file;
+    file.append("Query source: ",link);item.append(button,explain,file);list.append(item);
   }
-
-  function render(result, ms) {
-    $("error").hidden = true;
-    const dot = $("status-dot");
-    if (dot) dot.className = "dot";
-    lastResult = result;
-    if (csvButton) csvButton.disabled = !(result.rows || []).length;
-    const out = $("result");
-    out.replaceChildren();
-    const rows = result.rows || [];
-    $("elapsed").textContent = `${rows.length} row${rows.length === 1 ? "" : "s"} in ${ms} ms`;
-    if (!result.columns || !result.columns.length || !rows.length) {
-      const empty = document.createElement("p");
-      empty.className = "empty";
-      const stats = result.stats || {};
-      const changed = Object.entries(stats)
-        .filter(([, value]) => value)
-        .map(([key, value]) => `${key.replaceAll("_", " ")}: ${value}`);
-      empty.textContent = changed.length ? `No rows. ${changed.join(", ")}.` : "No rows.";
-      out.append(empty);
-      return;
-    }
-    const table = document.createElement("table");
-    const head = table.createTHead().insertRow();
-    const numeric = new Set(
-      result.columns.filter((column) =>
-        rows.every((row) => row[column] === null || typeof row[column] === "number")
-      )
-    );
-    for (const column of result.columns) {
-      const th = document.createElement("th");
-      th.scope = "col";
-      th.textContent = column;
-      if (numeric.has(column)) th.classList.add("num");
-      head.append(th);
-    }
-    const body = table.createTBody();
-    for (const row of rows) {
-      const tr = body.insertRow();
-      for (const column of result.columns) {
-        const td = tr.insertCell();
-        if (numeric.has(column)) td.classList.add("num");
-        td.append(cell(row[column]));
-      }
-    }
-    out.append(table);
-  }
-
-  function execute() {
-    if (!db || dead) return;
-    const query = editor.value.trim();
-    if (!query) return;
-    const started = performance.now();
-    try {
-      const result = JSON.parse(db.execute(query, currentParams ? JSON.stringify(currentParams) : null));
-      const ms = Math.round(performance.now() - started);
-      if (result.error) {
-        showError(result.error, ms);
-        return;
-      }
-      render(result, ms);
-    } catch (error) {
-      if (isWasmTrap(error)) {
-        dead = true;
-        setStatus("Relate stopped after a WebAssembly trap. Reload the page to start again.", "bad");
-      }
-      showError(String((error && error.message) || error), Math.round(performance.now() - started));
-    }
-  }
-
-  function updateDirty() {
-    const dirty = Boolean(active) && editor.value.trim() !== active.cypher.trim();
-    const reset = $("reset");
-    if (reset) reset.hidden = !dirty;
-    const name = $("preset-name");
-    if (name) name.textContent = active ? `${active.title}${dirty ? " · edited" : ""}` : "Custom query";
-    const item = document.querySelector(".preset.active");
-    if (item) item.classList.toggle("edited", dirty);
-  }
-
-  function activate(preset, run = false) {
-    active = preset;
-    editor.value = preset.cypher;
-    currentParams = preset.params || null;
-    document.querySelectorAll(".preset").forEach((item) => {
-      item.classList.toggle("active", item.dataset.id === preset.id);
-    });
-    updateDirty();
-    if (run) execute();
-  }
-
-  function buildPresets() {
-    const list = $("presets");
-    for (const preset of PRESETS) {
-      const item = document.createElement("li");
-      item.className = "preset";
-      item.dataset.id = preset.id;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = preset.title;
-      button.disabled = true;
-      button.addEventListener("click", () => activate(preset, true));
-      const explain = document.createElement("p");
-      explain.textContent = preset.explain;
-      const file = document.createElement("p");
-      file.className = "file";
-      const link = document.createElement("a");
-      link.href = preset.url;
-      link.textContent = preset.file;
-      file.append("Same query in ", link);
-      item.append(button, explain, file);
-      list.append(item);
-    }
-
-    const count = $("preset-count");
-    if (count) count.textContent = String(PRESETS.length);
-
-    const filter = $("preset-filter");
-    if (filter) {
-      filter.addEventListener("input", () => {
-        const term = filter.value.trim().toLowerCase();
-        let shown = 0;
-        document.querySelectorAll(".preset").forEach((item) => {
-          const match = !term || item.textContent.toLowerCase().includes(term);
-          item.hidden = !match;
-          if (match) shown += 1;
-        });
-        if (count) count.textContent = `${shown}/${PRESETS.length}`;
-      });
-    }
-  }
-
-  runButton.addEventListener("click", execute);
-  editor.addEventListener("input", updateDirty);
-  const resetButton = $("reset");
-  if (resetButton)
-    resetButton.addEventListener("click", () => {
-      if (!active) return;
-      editor.value = active.cypher;
-      currentParams = active.params || null;
-      updateDirty();
-      execute();
-    });
-  editor.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-      event.preventDefault();
-      execute();
-    }
+  const count=$("preset-count");count.textContent=String(PRESETS.length);
+  $("preset-filter").addEventListener("input",()=>{
+    const term=$("preset-filter").value.trim().toLowerCase();let shown=0;
+    document.querySelectorAll(".preset").forEach(item=>{const match=!term||item.textContent.toLowerCase().includes(term);item.hidden=!match;if(match)shown++;});
+    count.textContent=`${shown}/${PRESETS.length}`;
   });
-
-  $("copy").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(editor.value);
-      setStatus("Query copied to the clipboard.", "ok");
-    } catch (_) {
-      setStatus("Select the query and copy it manually.", "bad");
+}
+runButton.addEventListener("click",execute);
+editor.addEventListener("input",updateDirty);
+$("reset").addEventListener("click",()=>{if(!active)return;editor.value=active.cypher;currentParams=active.params||null;updateDirty();execute();});
+editor.addEventListener("keydown",event=>{if((event.metaKey||event.ctrlKey)&&event.key==="Enter"){event.preventDefault();execute();}});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(editor.value);setStatus("Query copied to clipboard.");}catch{setStatus("Select the query and copy it manually.","bad");}});
+$("share").addEventListener("click",async()=>{
+  const url=`${location.origin}${location.pathname}#q=${encodeURIComponent(editor.value.trim())}`;history.replaceState(null,"",url);
+  try{await navigator.clipboard.writeText(url);setStatus("Shareable query link copied.");}catch{setStatus("Query is in the address bar; copy it from there.");}
+});
+csvButton.addEventListener("click",()=>{
+  if(!lastResult?.rows?.length)return;const columns=lastResult.columns||Object.keys(lastResult.rows[0]);
+  const quote=value=>{const text=value==null?"":typeof value==="object"?JSON.stringify(value):String(value);return `"${text.replaceAll('"','""')}"`;};
+  const lines=[columns.map(quote).join(",")];for(const row of lastResult.rows)lines.push(columns.map(c=>quote(row[c])).join(","));
+  const blob=new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="wellloop-query.csv";a.click();URL.revokeObjectURL(url);setStatus(`Exported ${lastResult.rows.length} rows as CSV.`);
+});
+async function fetchGraph(){
+  const urls=[];if(/\/run\/?$/.test(location.pathname))urls.push("/api/run/graph");urls.push("./sample-graph.json");
+  for(const url of urls){try{const response=await fetch(url,{cache:"no-store"});if(!response.ok)continue;const data=await response.json();console.info("graph source:",url);return data;}catch(error){console.warn("could not load",url,error);}}
+  throw new Error("No graph source is available.");
+}
+async function boot(){
+  buildPresets();
+  try{
+    setStatus("Loading graph and Relate WebAssembly…");const started=performance.now();
+    const [data]=await Promise.all([fetchGraph(),init()]);
+    db=new RelateDb();const info=loadGraph(db,data);
+    const skipped=info.schema.skipped.length?`, ${info.schema.skipped.length} schema statements skipped`:"";
+    setStatus(`Relate ${relateVersion(db)||"?"} · ${info.nodes} nodes · ${info.relationships} relationships · ${Math.round(performance.now()-started)} ms`+(skipped?` ·${skipped}`:""));
+    if(info.schema.skipped.length)console.warn("schema statements skipped",info.schema.skipped);
+    $("source").textContent=data.source||"";if(/\(live\)/i.test(data.source||""))$("source-badge").hidden=false;
+    const facts=$("facts");
+    if(facts){
+      const labels=new Set();for(const node of data.nodes||[]){for(const label of node[1]||[])labels.add(label);}
+      const items=[["Relate",relateVersion(db)||"?"],["Nodes",String(info.nodes)],["Relationships",String(info.relationships)],["Labels",String(labels.size)]];
+      for(const [key,value] of items){const chip=document.createElement("span");chip.className="fact";const k=document.createElement("span");k.textContent=key;const v=document.createElement("b");v.textContent=value;chip.append(k,v);facts.append(chip);}
+      if(/\(live\)/i.test(data.source||"")){const chip=document.createElement("span");chip.className="fact live";const v=document.createElement("b");v.textContent="live store";chip.append(v);facts.append(chip);}
     }
-  });
-
-  $("share").addEventListener("click", async () => {
-    const url = `${location.origin}${location.pathname}#q=${encodeURIComponent(editor.value.trim())}`;
-    history.replaceState(null, "", url);
-    try {
-      await navigator.clipboard.writeText(url);
-      setStatus("Link copied. It reopens this exact query.", "ok");
-    } catch (_) {
-      setStatus("Query is in the address bar; copy it from there.", "ok");
-    }
-  });
-
-  csvButton.addEventListener("click", () => {
-    if (!lastResult || !lastResult.rows || !lastResult.rows.length) return;
-    const columns = lastResult.columns || Object.keys(lastResult.rows[0]);
-    const quote = (value) => {
-      const text = value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
-      return `"${text.replaceAll('"', '""')}"`;
-    };
-    const lines = [columns.map(quote).join(",")];
-    for (const row of lastResult.rows) lines.push(columns.map((c) => quote(row[c])).join(","));
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "wellloop-query.csv";
-    link.click();
-    URL.revokeObjectURL(link.href);
-    setStatus(`Downloaded ${lastResult.rows.length} rows as CSV.`, "ok");
-  });
-
-  async function fetchGraph() {
-    // Served by the app? Then read the live store. The standalone copy on
-    // GitHub Pages has no API, so it falls back to the committed snapshot.
-    const urls = [];
-    if (/\/run\/?$/.test(location.pathname)) urls.push("/api/run/graph");
-    urls.push("./sample-graph.json");
-    for (const url of urls) {
-      try {
-        const response = await fetch(url, { cache: "no-store" });
-        if (!response.ok) continue;
-        const data = await response.json();
-        console.info(`graph source: ${url}`);
-        return data;
-      } catch (error) {
-        console.warn(`could not load ${url}`, error);
-      }
-    }
-    throw new Error("no graph source available");
-  }
-
-  async function boot() {
-    buildPresets();
-    try {
-      setStatus("Downloading the graph and Relate WebAssembly…");
-      const started = performance.now();
-      const [data] = await Promise.all([fetchGraph(), init()]);
-      db = new RelateDb();
-      const info = loadGraph(db, data);
-      const skipped = info.schema.skipped.length
-        ? `, ${info.schema.skipped.length} schema statements skipped`
-        : "";
-      setStatus(
-        `Relate ${relateVersion(db) || "?"} · ${info.nodes} nodes · ${info.relationships} relationships · ` +
-          `${info.schema.created} schema statements${skipped} · loaded in ${Math.round(performance.now() - started)} ms`,
-        "ok"
-      );
-      if (info.schema.skipped.length) console.warn("schema statements skipped", info.schema.skipped);
-      $("source").textContent = data.source;
-      const badge = $("source-badge");
-      if (badge && /\(live\)/i.test(data.source || "")) badge.hidden = false;
-      runButton.disabled = false;
-      document.querySelectorAll(".preset button").forEach((button) => (button.disabled = false));
-      const first = PRESETS.find((preset) => preset.id === "next-day") || PRESETS[0];
-      const shared = new URLSearchParams(location.hash.replace(/^#/, "")).get("q");
-      if (shared) {
-        editor.value = shared;
-        execute();
-      } else {
-        activate(first, true);
-      }
-    } catch (error) {
-      setStatus(`Relate could not start: ${(error && error.message) || error}`, "bad");
-      console.error(error);
-    }
-  }
-
-  boot();
+    runButton.disabled=false;document.querySelectorAll(".preset button").forEach(button=>button.disabled=false);
+    const first=PRESETS.find(p=>p.id==="next-day")||PRESETS[0];
+    const shared=new URLSearchParams(location.hash.replace(/^#/,"")).get("q");
+    if(shared){editor.value=shared;updateDirty();execute();}else activate(first,true);
+  }catch(error){setStatus(`Relate could not start: ${error?.message||error}`,"bad");console.error(error);}
+}
+boot();
 </script>
-<script>
-  // Inside the app's Run page this is an iframe; the app chrome above already
-  // names the page, so collapse this page's own header.
-  if (window.self !== window.top) document.documentElement.classList.add("embedded");
-</script>
+<script>if(window.self!==window.top)document.documentElement.classList.add("embedded");</script>
 </body>
 </html>
