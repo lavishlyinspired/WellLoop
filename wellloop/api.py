@@ -22,7 +22,7 @@ from .store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
-TRY_DIR = ROOT / "docs" / "try"
+TRY_DIR = ROOT / "docs" / "try"  # in-browser WASM demo, served at /run
 DEMO_DIR = ROOT / "docs" / "demo"
 
 
@@ -47,9 +47,9 @@ app = FastAPI(
 
 @app.middleware("http")
 async def slash_redirects(request, call_next):
-    """Send /try and /demo to their trailing-slash directories."""
+    """Send /run and /demo to their trailing-slash directories."""
     path = request.url.path
-    if path in ("/try", "/demo"):
+    if path in ("/run", "/demo"):
         return RedirectResponse(path + "/", status_code=308)
     return await call_next(request)
 
@@ -635,6 +635,6 @@ async def export_experiment(experiment_id: str) -> dict:
     return value
 
 
-app.mount("/try", StaticFiles(directory=TRY_DIR, html=True), name="try")
+app.mount("/run", StaticFiles(directory=TRY_DIR, html=True), name="run")
 app.mount("/demo", StaticFiles(directory=DEMO_DIR, html=True), name="demo")
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

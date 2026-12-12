@@ -93,9 +93,9 @@ is exactly what the 30-point criterion rewards.
 - [x] **Path explorer (“what connects these two?”)** using `shortestPath`,
       highlighted in the graph, with the Cypher and timing. Also surfaced as
       **Ask the Graph** with six curated intents.
-- [x] **Browser “Try it” query page** running the sample store with Relate
+- [x] **Browser “Run queries” page** running the sample store with Relate
       WebAssembly (ideal) or a clearly-labelled static playground. Live at
-      `/try/` and `docs/try/`.
+      `/#run` (assets in `docs/try/`, served at `/run/`).
 - [x] **Make MCP visible**: exact `relate serve --mcp --read-only` command,
       a Claude Desktop config snippet, and sample questions.
 

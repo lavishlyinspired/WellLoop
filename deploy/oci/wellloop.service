@@ -9,6 +9,9 @@ Group=ubuntu
 WorkingDirectory=/home/ubuntu/wellloop
 Environment=PYTHONUNBUFFERED=1
 Environment=WELLLOOP_DB=/home/ubuntu/wellloop/examples/demo.rl
+Environment=OPENCODE_BASE_URL=http://127.0.0.1:4096
+Environment=OPENCODE_PROVIDER=opencode
+Environment=OPENCODE_MODEL=deepseek-v4.1-flash-free
 ExecStart=/home/ubuntu/wellloop/.venv/bin/python -m uvicorn wellloop.api:app --host 127.0.0.1 --port 8088
 Restart=on-failure
 RestartSec=3

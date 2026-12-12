@@ -27,7 +27,7 @@ Choose a path:
 |---|---|
 | **30 seconds** | Open the [zero-install 3D graph](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html). Click a Day, a habit or the experiment. |
 | **Hosted** | <https://wellloop.graphowl.app/> — the full server on one embedded `.rl` (synthetic data). |
-| **2 minutes** | [Query the sample graph in the browser](https://lavishlyinspired.github.io/WellLoop/try/) (Relate WASM), or run `make setup && make demo` and use **Ask the Graph**. |
+| **2 minutes** | [Query the sample graph in your browser](https://wellloop.graphowl.app/#run) (Relate WASM), or run `make setup && make demo` and use **Ask the Graph**. |
 | **5 minutes** | [`START_HERE.md`](START_HERE.md): copy-paste `relate query` commands against the committed `.rl`, then `make verify`. |
 | **10 minutes** | [`JUDGES.md`](JUDGES.md): the 1/5/15-minute paths and the rubric map. |
 
@@ -106,7 +106,7 @@ change, and stores the result and its evidence path in the graph.
 The graph, the console and the Run page all read the same committed store. The
 [3D export](https://lavishlyinspired.github.io/WellLoop/demo/wellloop-3d.html)
 opens with no install and no server; the
-[Run page](https://lavishlyinspired.github.io/WellLoop/try/) runs Relate's
+[Run page](https://wellloop.graphowl.app/#run) runs Relate's
 WebAssembly build in the browser.
 
 Every experiment can be downloaded as a **PDF report** with a sleep-onset chart,

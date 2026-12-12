@@ -2422,7 +2422,7 @@ textarea {
 /* inline graph panel: clicking a Relate result opens the canvas here */
 .relate-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(400px, 560px);
   gap: 16px;
   align-items: start;
 }
@@ -2432,10 +2432,6 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.relate-split.open {
-  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
 }
 
 .relate-canvas {
@@ -2681,22 +2677,8 @@ textarea {
   accent-color: var(--violet);
 }
 
-.relate-split.open .console-body {
-  grid-template-columns: 1fr;
-}
-
-.relate-split.open .query-list {
-  display: none;
-}
-
-.relate-split.open .semantic-card,
-.relate-split.open .path-explorer-card,
-.relate-split.open .relate-lower {
-  display: none;
-}
-
 @media (max-width: 1080px) {
-  .relate-split.open {
+  .relate-split {
     grid-template-columns: 1fr;
   }
   .relate-canvas {

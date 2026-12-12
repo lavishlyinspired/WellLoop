@@ -489,7 +489,7 @@
     bindGo();
     if (name === "run") {
       const frame = $("#run-frame");
-      if (frame && !frame.getAttribute("src")) frame.setAttribute("src", "/try/");
+      if (frame && !frame.getAttribute("src")) frame.setAttribute("src", "/run/");
     }
     if (name === "graph") {
       requestAnimationFrame(() => {
@@ -549,20 +549,21 @@
       return;
     }
     canvas.hidden = false;
-    split.classList.add("open");
     const titleEl = $("#relate-canvas-title");
     if (titleEl) titleEl.textContent = title;
     const view = ensureRelateGraph();
     if (!view) return;
     requestAnimationFrame(() => {
-      view.fit();
       if (ids && ids.length) {
         view.highlight(ids);
         // A single result opens its detail; a multi-node highlight keeps the canvas clear.
         if (ids.length === 1) view.select(ids[0]);
         else view.select(null);
+      } else {
+        view.clearHighlight();
+        view.select(null);
       }
-      split.scrollIntoView({ behavior: "smooth", block: "start" });
+      view.fit();
     });
   }
 
@@ -756,11 +757,19 @@
   }
 
   function closeRelateGraph() {
-    const split = $("#relate-split");
-    const canvas = $("#relate-canvas");
-    if (split) split.classList.remove("open");
-    if (canvas) canvas.hidden = true;
-    if (state.relateGraphView) state.relateGraphView.clearHighlight();
+    const view = state.relateGraphView;
+    if (view) {
+      view.clearHighlight();
+      view.select(null);
+      view.fit();
+    }
+    const title = $("#relate-canvas-title");
+    if (title) title.textContent = "Whole graph";
+    const panel = $("#relate-node-panel");
+    if (panel) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+    }
   }
 
   function ensureGraph() {
@@ -2901,12 +2910,12 @@
         </details>
       </div>
         </div>
-        <aside class="relate-canvas" id="relate-canvas" hidden>
+        <aside class="relate-canvas" id="relate-canvas">
           <div class="relate-canvas-head">
-            <div><div class="eyebrow">Live graph</div><b id="relate-canvas-title">Highlighted context</b></div>
+            <div><div class="eyebrow">Live graph</div><b id="relate-canvas-title">Whole graph</b></div>
             <div class="relate-canvas-actions">
               <button class="btn ghost small" id="relate-canvas-fit" type="button">Fit</button>
-              <button class="btn secondary small" id="relate-canvas-close" type="button">Back to console</button>
+              <button class="btn secondary small" id="relate-canvas-close" type="button">Clear</button>
             </div>
           </div>
           <div class="relate-legend" aria-label="Legend">
@@ -2970,6 +2979,16 @@
     bindSemanticSearch();
     bindAsk();
     bindConsole();
+
+    const initRelateGraph = (tries = 0) => {
+      const view = ensureRelateGraph();
+      if (view) {
+        view.fit();
+        return;
+      }
+      if (tries < 20) setTimeout(() => initRelateGraph(tries + 1), 200);
+    };
+    requestAnimationFrame(() => initRelateGraph());
 
     const canvasClose = $("#relate-canvas-close");
     if (canvasClose) canvasClose.addEventListener("click", closeRelateGraph);

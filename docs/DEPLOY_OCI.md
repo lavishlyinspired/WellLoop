@@ -9,7 +9,7 @@ WellLoop is deployed on the existing `graphowl-demo` micro:
 
 | Item | Value |
 |---|---|
-| Public URL | <https://wellloop.graphowl.app/> · <https://wellloop.graphowl.app/try/> |
+| Public URL | <https://wellloop.graphowl.app/> · <https://wellloop.graphowl.app/#run> |
 | Host | `graphowl-demo`, `VM.Standard.E2.1.Micro` (1 GB RAM) |
 | Path | `/home/ubuntu/wellloop` |
 | Process | `systemd` unit `wellloop.service` |
@@ -67,9 +67,10 @@ ingress:
 The CNAME was created with `cloudflared tunnel route dns graphowl-demo
 wellloop.graphowl.app`, which uses the VM's `~/.cloudflared/cert.pem`; no API
 token is involved. The unit binds `127.0.0.1:8088` and the host firewall does
-not accept 8088, so the HTTPS tunnel is the only public path. `/try` and
+not accept 8088, so the HTTPS tunnel is the only public path. `/run` and
 `/demo` redirect to their trailing-slash directories.
 
-The model layer is local to the development machine, so the public instance
-returns the deterministic answer and a curated query, and labels the model as
-unavailable. A valid OpenCode key would enable the prose rewrite there too.
+The model layer runs on the development machine and is forwarded to the VM by
+`scripts/opencode_reverse_tunnel.sh` (SSH `-R 4096`), so the public Ask rewrite
+uses the free `opencode` model while that tunnel is up. If it drops, the VM
+returns the deterministic answer and says the model is unavailable.
